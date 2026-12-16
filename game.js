@@ -392,12 +392,8 @@ function drawFlagship(m){
 function barScene(){
   c.drawImage(barArt,0,0,W,H);
   c.save();
-  c.fillStyle='#491e10';c.strokeStyle='#ffc65a';c.lineWidth=4;
-  c.beginPath();c.roundRect(832,365,256,63,14);c.fill();c.stroke();
-  c.fillStyle='#fff2b1';c.font='bold 44px Georgia';c.textAlign='center';
-  c.fillText('Michael',960,410);
-  c.fillStyle='#43160866';c.beginPath();c.ellipse(285,1102,201,43,0,0,tau);c.fill();
-  c.drawImage(cardPlayers,72,855,420,280);
+  c.fillStyle='#43160866';c.beginPath();c.ellipse(391,555,101,21,0,0,tau);c.fill();
+  c.drawImage(cardPlayers,286,430,210,140);
   c.restore();
   drawGuests();
   sprite(0,guest,208,hero.face,Math.sin(walk)*.055,-9*Math.abs(Math.sin(walk)));
