@@ -178,8 +178,8 @@ function trade(stall){
 const refuge={name:'Rainbow Falls',x:14400,y:1430,size:2};
 const rainforest=new Image();
 rainforest.src='rainforest.png';
-const falls=new Image(),fauna=new Image(),relicArt=new Image();
-falls.src='falls.png';fauna.src='fauna.png';relicArt.src='relics.png';
+const falls=new Image(),fauna=new Image();
+falls.src='falls.png';fauna.src='fauna.png';
 const glacier={name:'Snowcap Sound',x:9600,y:11100,size:1.25};
 const iceArt=new Image(),polarArt=new Image();
 iceArt.src='glacier.png';polarArt.src='polar.png';
@@ -217,7 +217,7 @@ function drawGlacier(){
 }
 const species=['Scarlet macaw','Toucan','Sloth','Llama','Capybara','Flamingo',
   'Golden lion tamarin','Red-eyed tree frog','Blue morpho butterfly','Tapir','Jaguar cub'];
-const seen=new Set(),collected=new Set();
+const seen=new Set();
 // Positions use the forest painting's pixels. Keep the animals at player scale.
 const residents=[
   [0,745,400,117,235,.48],[0,972,198,98,241,.45],
@@ -328,17 +328,6 @@ function inland(p){
   }
 }
 
-// Each relic sits away from the dig sites and has its own island effect.
-const relics=[
-  [islands[0],0,194,195,'Corsair skull','☠','#a7ffcc'],
-  [islands[1],1,384,363,'Phoenix feather','✦','#ff7421'],
-  [jungle,5,379,337,'Jade guardian','✧','#aaff63'],
-  [crystal,6,429,273,'Thunder quartz','♦','#eeaaff'],
-  [tiny,7,559,391,'Pearl conch','○','#9bffff']
-].map(([island,k,x,y,name,glyph,color])=>{
-  const r={...local(island,x,y),island,name,glyph,color,k};
-  inland(r);return r;
-});
 function discover(){
   if(aboard)return;
   if(exploring()){
@@ -351,40 +340,31 @@ function discover(){
         score+=200;tell('All '+species.length+' species spotted! +200 bonus');
       }else tell(species[a.id]+' spotted! '+seen.size+'/'+species.length+' · +25');
     }
-    return;
-  }
-  for(const r of relics){
-    if(hero.island!==r.island||collected.has(r)||dist(hero,r)>93)continue;
-    collected.add(r);score+=150;burst(r,r.color,30);
-    if(collected.size===relics.length){
-      score+=500;tell('All '+relics.length+' relics! +500 bonus');
-    }else tell(r.name+' · '+collected.size+'/'+relics.length+' relics · +150');
   }
 }
-// Landmark animations stay active after their relic has been found.
-function landmark(k,island){
+function landmark(island){
   const t=time;
   c.save();c.translate(island.x,island.y);c.scale(island.size,island.size);
   c.translate(-768,-487);
-  if(k===0){
+  if(island===islands[0]){
     // The skull cave opens its eyes.
     const glow=Math.max(0,Math.sin(t*1.2));
     for(const x of [848,923]){
       c.globalAlpha=glow*.45;circle(x,207,20,'#50ffcf');
       c.globalAlpha=glow;circle(x,207,9,'#caffff');
     }
-  }else if(k===1){
+  }else if(island===islands[1]){
     for(let n=0;n<36;n++){
       const f=(n/36+t*.57)%1;
       c.globalAlpha=1-f;
       circle(790+(n%11-5)*f*44,165-420*f*(1-f),4+n%6,n%2?'#ff5c12':'#ffeb5c');
     }
-  }else if(k===5){
+  }else if(island===jungle){
     for(let n=0;n<44;n++){
       const x=766+528*Math.sin(n*6.7)+21*Math.cos(t+n),y=490+272*Math.cos(n*8)+14*Math.sin(t+n);
       c.globalAlpha=.5+.5*Math.cos(t*2+n);circle(x,y,8,'#faff4055');circle(x,y,3,'#fbff71');
     }
-  }else if(k===6){
+  }else if(island===crystal){
     const pulse=Math.max(0,Math.cos(t*2))**10;
     c.globalAlpha=pulse;c.strokeStyle='#f6d4ff';c.lineWidth=4;
     c.beginPath();c.moveTo(487,630);
@@ -399,29 +379,12 @@ function landmark(k,island){
   }
   c.restore();
 }
-function drawDiscoveries(){
-  c.save();c.textAlign='center';
-  for(const r of relics){
-    if(Math.abs(r.x-cx-W/2)>1350||Math.abs(r.y-cy-H/2)>1020)continue;
-    landmark(r.k,r.island);
-    c.font='bold 29px Georgia';c.fillStyle=r.color;
-    for(let n=0;n<24;n++){
-      const f=(time*.26+n/24)%1,a=n*2.4;
-      let x=236*Math.sin(a),y=185-370*f;
-      if(r.k===6){x=154*Math.cos(a+time*.4);y=80*Math.sin(a+time*.4)}
-      if(r.k===0||r.k===5){x+=38*Math.cos(time*2+n);y+=36*Math.sin(time+n)}
-      c.globalAlpha=.85*Math.sin(Math.PI*f)**2;
-      c.fillText(r.glyph,r.x+x,r.y+y);
-    }
-    c.globalAlpha=1;
-    if(collected.has(r))continue;
-    const y=r.y-22+9*Math.sin(time*3);
-    circle(r.x,r.y,55,'#ffe45766');
-    circle(r.x,r.y,43,'#63341177');
-    const w=relicArt.width/4,h=relicArt.height/2;
-    c.drawImage(relicArt,r.k%4*w,Math.floor(r.k/4)*h,w,h,r.x-48,y-48,96,96);
+const landmarks=[islands[0],islands[1],jungle,crystal,tiny];
+function drawLandmarks(){
+  for(const island of landmarks){
+    if(Math.abs(island.x-cx-W/2)>W/2+768*island.size||Math.abs(island.y-cy-H/2)>H/2+530*island.size)continue;
+    landmark(island);
   }
-  c.restore();
   if(Math.abs(refuge.x-cx-W/2)>W/2+1540||Math.abs(refuge.y-cy-H/2)>H/2+1080)return;
   for(const [x,y,width,drop] of [[411,107,15,51],[394,163,22,42],[836,80,53,140],[1183,112,17,96]]){
     const lip=local(refuge,x/2,y/2);
@@ -580,7 +543,7 @@ function updateJewels(){
   // Four world finds plus the summit drop. A fifth timed find is a fallback.
   if(time>=nextJewel&&spawnOrder.length&&remaining()>jewels.length){
     const island=spawnOrder.pop();
-    const sites=island===tiny?relics.filter(r=>r.island===tiny):marks.filter(m=>m.island===island&&!m.guarded);
+    const sites=island===tiny?[local(tiny,559,391)]:marks.filter(m=>m.island===island&&!m.guarded);
     const site=sites[Math.floor(random(sites.length))];
     const gem={island,x:site.x+random(190)-95,y:site.y+random(190)-95};
     inland(gem);jewels.push(gem);
@@ -831,7 +794,7 @@ function victoryScene(){
   c.restore();
 }
 function hunt(){
-  collected.clear();seen.clear();polarSeen.clear();
+  seen.clear();polarSeen.clear();
   digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];
@@ -1507,7 +1470,7 @@ function draw(){
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
-  drawGlacier();drawDiscoveries();drawQuay();drawPlunder();drawSummit();drawThreats();vessel();
+  drawGlacier();drawLandmarks();drawQuay();drawPlunder();drawSummit();drawThreats();vessel();
   if(atQuay())marker(gangway,'⚓','#00866a');
   else if(visiting())marker(pier,'⚓','#9138ca');
   else if(inTown()){
@@ -1572,7 +1535,6 @@ function draw(){
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
     aboard&&closest(ship)===glacier?'Snowcap Sound ❄ · Look for polar wildlife!':
     aboard&&closest(ship)===refuge?'Rainbow Falls ✿ · Peaceful wildlife sanctuary':
-    !aboard&&relics.some(r=>r.island===hero.island&&!collected.has(r))&&!near()?'Walk over the glowing relic · '+collected.size+'/'+relics.length+' found':
     atQuay()?(seller()?'Trade · '+seller().label+' on the house':'Merchant’s Quay · Stalls north, ship south'):
     nearQuay()?'Dock at Merchant’s Quay · E':
     aboard&&ship.x>13000&&ship.y<2400?'Green anchor · Merchant’s Quay in the northeast':
@@ -1642,7 +1604,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
