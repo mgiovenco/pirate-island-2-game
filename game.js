@@ -565,12 +565,19 @@ function dig(){
   if(!live||paused||victory||aboard||inBar||inTown())return;
   const m=near();
   if(m)hero.face=Math.sign(m.x-hero.x)||hero.face||1;
-  digStart=time;
-  swing=0;
+  if(!m?.dug){digStart=time;swing=0;}
   if(!m){tell('Stand on a red X to dig.');return}
   if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
+  if(!m.dug){
+    m.dug=true;
+    venom=0;
+    burst(m,'#bc733e',12);
+    until=0;
+    return;
+  }
+  digStart=-Infinity;
   m.found=true;
-  venom=0;
+  burst(m,'#ffce21',30);
   score+=100;
   if(remaining()&&Math.random()<.05){
     heldGems++;
@@ -614,7 +621,7 @@ function interact(){
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0; tell(island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(near()){
-    tell('Press X or tap Dig!');
+    tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
@@ -859,6 +866,23 @@ function circle(x,y,r,color){
   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
 }
 const crops=[[90,4,501,600],[704,110,488,492],[146,631,340,622],[689,710,497,455]];
+// The raised lid, dark interior and check mark identify collected treasure.
+function emptyChest(m){
+  c.save();c.translate(m.x,m.y);c.lineWidth=4;c.strokeStyle='#452320';
+  function panel(x,y,w,h,color){
+    c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,6);c.fill();c.stroke();
+  }
+  panel(-39,-53,78,49,'#dfaa4e');
+  panel(-32,-46,64,35,'#81462b');
+  panel(-41,-6,82,43,'#92502c');
+  for(const x of [-37,26])panel(x,3,11,34,'#d29948');
+  panel(-45,-14,90,27,'#efb550');
+  panel(-37,-8,74,15,'#271623');
+  c.lineJoin=c.lineCap='round';
+  c.beginPath();c.moveTo(-13,-30);c.lineTo(-4,-21);c.lineTo(14,-39);
+  c.lineWidth=10;c.stroke();c.lineWidth=6;c.strokeStyle='#aaff95';c.stroke();
+  c.restore();
+}
 function sprite(id,p,h,flip=1,angle=0,bob=0){
   const crop=crops[id],w=h*crop[2]/crop[3];
   c.save();c.translate(p.x,p.y);
@@ -943,7 +967,8 @@ function draw(){
   ocean();
   for(const m of marks){
     if(m.guarded&&boss.life>0)continue;
-    if(m.found){sprite(3,m,84);continue}
+    if(m.found){emptyChest(m);continue}
+    if(m.dug){sprite(3,m,84);continue}
     c.save();c.translate(m.x,m.y);c.rotate(-.18);c.lineCap='round';
     c.beginPath();c.moveTo(-26,-20);c.lineTo(26,20);c.moveTo(26,-20);c.lineTo(-26,20);
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
@@ -1002,8 +1027,8 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?'Dig':canBoard()?'Board':'Dig';
-  const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':time<until?flash:
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
     heldGems+delivered===5&&heldGems>0?'Dock at Port Ruby ♥ to win!':
     inTown()?'♥ Tavern to the north · ⚓ Ship to the south':nearPort()?'Dock at Port Ruby for free healing!':
@@ -1016,7 +1041,7 @@ function draw(){
   show('hint',hint);show('hearts',aboard?'Hull '+Math.ceil(hull)+'/10':(venom?'☠ ':'')+'♥'.repeat(hp)+'♡'.repeat(5-hp));show('loot','Loot '+count()+'/'+marks.length);
   show('points','Score '+score);
   show('gems',delivered===5?'◆ 5/5 delivered':'◆ '+heldGems+' held · '+delivered+' delivered · '+remaining()+' left to find');
-  show('action',label+(label==='Dig'?' · X':' · E'));show('attack',(aboard?'Fire':'Sword')+' · Space');
+  show('action',label+(label==='Dig'||label==='Open'?' · X':' · E'));show('attack',(aboard?'Fire':'Sword')+' · Space');
 }
 function resetInput(){keys.clear();dx=dy=0;stick.firstElementChild.style.transform=''}
 function pause(){
