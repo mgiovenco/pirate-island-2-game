@@ -28,7 +28,9 @@ const keys = new Set(), stick = $('stick');
 const random = n => Math.random()*n;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const limit = (x,a,b) => Math.max(a,Math.min(b,x));
-const ship = {x:140,y:640,angle:0}, hero = {x:0,y:0,face:1};
+const shipScale=1.5, shipMargin=142*shipScale;
+const homeBerth={x:shipMargin,y:640,angle:Math.PI/2};
+const ship = {...homeBerth}, hero = {x:0,y:0,face:1};
 let aboard=true, live=false, paused=false, hp=5, time=0, cooldown=0, safe=0;
 let dx=0,dy=0,walk=0,swing=0,flash='',until=0;
 let enemies=[], marks=[], shots=[], sparks=[];
@@ -60,7 +62,7 @@ function plaza(x,y){
 }
 const pier=plaza(768,929);
 const visiting=()=>!aboard&&hero.island===plunder;
-const nearPlunder=()=>aboard&&radius(ship,plunder)<1.29;
+const nearPlunder=()=>aboard&&radius(ship,plunder)<1.35;
 function stayInPlaza(p){
   let x=(p.x-plunder.x)/plunder.size+768;
   let y=(p.y-plunder.y)/plunder.size+487;
@@ -582,7 +584,7 @@ function hitHull(damage,message){
   shield=time+1.6;hull=Math.max(0,hull-damage);
   burst(ship,'#ff8543',25);tell(message);
   if(!hull){
-    Object.assign(ship,{x:140,y:640,angle:0});hull=10;shield=time+5;
+    Object.assign(ship,homeBerth);hull=10;shield=time+5;
     shots=[];tell('Ship repaired at Skull Cove. Loot saved!');
   }
 }
@@ -690,7 +692,7 @@ function interact(){
     hull=10;wreck.used=true;burst(ship,'#90ffdd');tell('Salvaged planks! Hull fully repaired.');return;
   }
   if(nearPlunder()){
-    Object.assign(ship,{x:pier.x,y:plaza(768,1002).y+150,angle:Math.PI/2});
+    Object.assign(ship,{x:pier.x,y:plaza(768,1002).y+shipMargin,angle:Math.PI/2});
     Object.assign(hero,pier,{island:plunder});
     landing={...pier};aboard=false;cooldown=0;venom=0;
     window.portMusic?.('plunder');
@@ -701,7 +703,7 @@ function interact(){
     tell('Return to the anchor on the southern pier.');return;
   }
   if(nearPort()){
-    Object.assign(ship,{x:town.x,y:town.y+560,angle:0});
+    Object.assign(ship,{x:town.x,y:town.y+620,angle:0});
     Object.assign(hero,dock,{island:town});landing={...dock};
     aboard=false;safe=time;cooldown=0;
     if(heldGems){
@@ -828,21 +830,21 @@ function meter(x,y,w,fraction,title){
 }
 function vessel(){
   const angle=ship.angle+Math.PI/2,bob=4*Math.sin(time*2);
-  c.save();c.translate(ship.x,ship.y+bob);c.rotate(angle);
+  c.save();c.translate(ship.x,ship.y+bob);c.rotate(angle);c.scale(shipScale,shipScale);
   c.drawImage(galleon,-112,-137,224,274);
   // Deck positions turn with the ship, while the crew remain upright.
   for(let j=0;j<3;j++){
     const t=time*(j===2?1.85:1.1)+j*2;
-    c.save();c.translate(33*Math.sin(t),-31+j*41+10*Math.cos(t*2));
+    c.save();c.translate(26*Math.sin(t),-48+j*51+4*Math.cos(t*2));
     c.rotate(-angle);
     const face=Math.cos(t+angle)>0?1:-1;
     const bounce=-3*Math.abs(Math.sin(t*5));
-    if(j===0)sprite(0,{x:0,y:0},49,face,0,bounce);
-    else token(j,0,bounce,j===1?49:38,face);
+    if(j===0)sprite(0,{x:0,y:0},57,face,0,bounce);
+    else token(j,0,bounce,j===1?56:44,face);
     c.restore();
   }
   c.restore();
-  if(aboard)meter(ship.x,ship.y+(ship.y-cy<180?151:-157),170,hull/10);
+  if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale),220,hull/10);
 }
 function drawThreats(){
   for(const m of predators){
@@ -888,10 +890,10 @@ function update(dt){
     if(onPier)p.x=limit(p.x,plunder.x-42*plunder.size,plunder.x+42*plunder.size);
     if(aboard){
       ship.angle=Math.atan2(y,x);
-      keepAtSea(ship,90);
+      keepAtSea(ship,100*shipScale);
       avoidRocks();
-      ship.x=limit(ship.x,138,worldW-138);ship.y=limit(ship.y,138,worldH-138);
-      if(Math.random()<.5) sparks.push({x:p.x-125*Math.cos(p.angle),y:p.y-125*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
+      ship.x=limit(ship.x,100,worldW-shipMargin);ship.y=limit(ship.y,shipMargin,worldH-shipMargin);
+      if(Math.random()<.5) sparks.push({x:p.x-125*shipScale*Math.cos(p.angle),y:p.y-125*shipScale*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
     }else{
       inland(hero);if(x)hero.face=Math.sign(x);walk+=dt*15;
     }
@@ -1017,7 +1019,8 @@ function swim(){
 const glints=Array.from({length:4300},()=>[random(worldW),random(worldH),random(tau)]);
 function ocean(){
   const p=inTown()&&!visiting()?town:aboard?ship:hero;
-  cx=limit(p.x-W/2,0,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
+  // Extend the camera over open water along the narrow western passage.
+  cx=limit(p.x-W/2,100-shipMargin,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
   c.setTransform(.8,0,0,.8,-cx*.8,-cy*.8);
   c.fillStyle='#057dd7';c.fillRect(cx,cy,W,H);
   for(const i of islands){
