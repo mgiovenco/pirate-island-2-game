@@ -729,7 +729,48 @@ function drawGuests(){
     c.restore();
   }
 }
+const ghostArt=new Image();
+ghostArt.src='mariner.png';
+const patrol=[[16540,10560],[18530,10560],[18530,11410],[16540,11410],
+  [16540,10560],[15100,10560],[15100,11410],[16540,11410]];
+let haunted=false;
+function updateMariner(m,dt){
+  const [x,y]=patrol[m.leg];
+  const d=dist(ship,m);
+  // The specter drifts through wreckage when pursuing a visitor.
+  const hunting=haunted&&d<1450;
+  const goal=hunting?ship:{x,y};
+  const a=Math.atan2(goal.y-m.y,goal.x-m.x);
+  const speed=hunting?limit((d-520)*.65,-145,175):132;
+  m.x=limit(m.x+dt*speed*Math.cos(a),15100,19000);
+  m.y=limit(m.y+dt*speed*Math.sin(a),10050,12000);
+  if(Math.abs(Math.cos(a))>.05)m.face=Math.sign(Math.cos(a));
+  if(!hunting&&dist(m,goal)<8)m.leg=(m.leg+1)%patrol.length;
+  if(!hunting||d>980){m.reload=1.8;return}
+  m.reload-=dt;
+  if(m.reload>0)return;
+  m.reload=3.4;
+  for(const spread of [-.23,0,.23])
+    volley.push({x:m.x,y:m.y,a:a+spread,life:2.7,ghost:true});
+  burst(m,'#73ffdc',18);
+}
+function drawMariner(m){
+  if(Math.abs(m.x-cx-W/2)>1250||Math.abs(m.y-cy-H/2)>1000)return;
+  c.save();c.translate(m.x,m.y+8*Math.sin(time*2));
+  const charging=m.reload<1;
+  c.save();c.scale(m.face,1);
+  c.globalAlpha=.84+.12*Math.sin(time*3);
+  c.drawImage(ghostArt,-198,-280,396,396);
+  c.restore();
+  if(charging){
+    c.strokeStyle='#9bffdd';c.lineWidth=6;c.beginPath();c.arc(0,0,60+120*m.reload,0,tau);c.stroke();
+    c.fillStyle='#002a34';c.font='bold 32px Georgia';c.textAlign='center';c.fillText('Dodge!',0,150);
+  }
+  meter(0,-301,314,m.life/24,'Midnight Mariner');
+  c.restore();
+}
 function startQuest(){
+  predators.push({ghost:true,x:patrol[0][0],y:patrol[0][1],leg:1,face:1,life:24,reload:1.8});
   score=heldGems=delivered=healClock=0;victory=false;volley=[];
   beginVoyage();
   const routes=[[2960,3520],[4660,1400],[1200,4090],[8760,3960],[10880,3100]];
@@ -760,8 +801,9 @@ function updateFlagship(m,dt){
 }
 function cannonFire(dt){
   for(const ball of volley){
+    if(ball.ghost&&!haunted){ball.life=0;continue}
     ball.x+=Math.cos(ball.a)*dt*405;ball.y+=Math.sin(ball.a)*dt*405;ball.life-=dt;
-    if(aboard&&dist(ball,ship)<95){ball.life=0;hitHull(2,'Direct hit! Dodge the next volley.')}
+    if(aboard&&dist(ball,ship)<95){ball.life=0;hitHull(ball.ghost?1:2,ball.ghost?'Ghostly hit! Keep sailing!':'Direct hit! Dodge the next volley.')}
   }
   volley=volley.filter(b=>b.life>0);
 }
@@ -1094,7 +1136,7 @@ function attack(target){
   if(inTown()||exploring()||!live||paused||cooldown>time)return;
   cooldown=time+(aboard?.46:.34);
   if(aboard){
-    const aim=target||predators.filter(e=>e.life>0&&dist(e,ship)<1150).sort((a,b)=>dist(a,ship)-dist(b,ship))[0]||enemies.filter(e=>!e.boss&&e.life>0&&dist(e,ship)<1450).sort((a,b)=>dist(a,ship)-dist(b,ship))[0];
+    const aim=target||predators.filter(e=>e.life>0&&(!e.ghost||haunted)&&dist(e,ship)<1150).sort((a,b)=>dist(a,ship)-dist(b,ship))[0]||enemies.filter(e=>!e.boss&&e.life>0&&dist(e,ship)<1450).sort((a,b)=>dist(a,ship)-dist(b,ship))[0];
     const a=aim?Math.atan2(aim.y-ship.y,aim.x-ship.x):ship.angle;
     const ball={x:ship.x+60*Math.cos(a),y:ship.y+60*Math.sin(a),a,life:1.85};
     if(goldShots){ball.gold=true;goldShots--}
@@ -1144,6 +1186,7 @@ function seaBattle(dt){
   predators=predators.filter(m=>m.life>0);
   cannonFire(dt);
   for(const m of predators){
+    if(m.ghost){updateMariner(m,dt);continue}
     if(m.flagship){updateFlagship(m,dt);continue}
     const d=dist(ship,m);
     const hunting=aboard&&d<(m.mega?1320:m.kraken?1100:730);
@@ -1198,6 +1241,7 @@ function vessel(){
 }
 function drawThreats(){
   for(const m of predators){
+    if(m.ghost){drawMariner(m);continue}
     if(m.flagship){drawFlagship(m);continue}
     if(m.mega){
       c.save();c.translate(m.x,m.y+9*Math.sin(time*3));c.scale(Math.cos(m.angle)>0?1:-1,1);
@@ -1252,10 +1296,13 @@ function update(dt){
   }
   for(const b of shots){
     b.x+=dt*930*Math.cos(b.a);b.y+=dt*930*Math.sin(b.a);b.life-=dt;
-    const monster=predators.find(e=>e.life>0&&(e.flagship?Math.abs(e.x-b.x)<166&&Math.abs(e.y-b.y)<305:dist(e,b)<(e.mega?161:e.kraken?116:57)));
+    const monster=predators.find(e=>e.life>0&&(!e.ghost||haunted)&&(e.flagship?Math.abs(e.x-b.x)<166&&Math.abs(e.y-b.y)<305:dist(e,b)<(e.ghost?160:e.mega?161:e.kraken?116:57)));
     if(monster){
       monster.life-=b.gold?4:2;b.life=0;burst(monster,'#9fefff');
-      if(monster.life<=0){score+=monster.flagship?1000:monster.mega||monster.kraken?500:100;burst(monster,'#ffe66c',32);tell(monster.flagship?'Captain Lenny defeated! +1000':monster.mega?'Megalodon defeated!':monster.kraken?'Kraken defeated!':'Shark chased away!')}
+      if(monster.ghost&&monster.life<=0){
+        score+=750;burst(monster,'#76ffcb',65);volley=volley.filter(b=>!b.ghost);
+        tell('Midnight Mariner banished! +750');
+      }else if(monster.life<=0){score+=monster.flagship?1000:monster.mega||monster.kraken?500:100;burst(monster,'#ffe66c',32);tell(monster.flagship?'Captain Lenny defeated! +1000':monster.mega?'Megalodon defeated!':monster.kraken?'Kraken defeated!':'Shark chased away!')}
       continue;
     }
     const e=enemies.find(e=>!e.boss&&e.life>0&&dist(e,b)<57);
@@ -1263,6 +1310,11 @@ function update(dt){
   }
   shots=shots.filter(b=>b.life>0);
   enemies=enemies.filter(e=>e.life>0);
+  const entered=aboard&&inGraveyard(ship);
+  if(entered!==haunted){
+    haunted=entered;
+    window.locationMusic?.(haunted?'wrecks':null);
+  }
   current(dt);seaBattle(dt);updateJewels();discover();
   if(venom&&time>=venom){venom=0;if(!aboard)hurt(1,'Venom!');}
   for(const e of enemies){
@@ -1422,12 +1474,16 @@ function chart(){
     const color=r.frame!==undefined?(r.frame===3&&!r.used?'#61ff99':'#ffa66f'):r.kind===2?'#fffd99':'#aacbd3';
     circle(1599+r.x*282/worldW,32+r.y*164/worldH,r.kind===2?6:r.frame!==undefined?4:3,color);
   }
-  for(const p of [vortex,...predators.filter(m=>m.mega||m.kraken||m.flagship)]){
+  for(const p of [vortex,...predators.filter(m=>m.mega||m.kraken||m.flagship||m.ghost)]){
     for(const gem of jewels){
     const gx=1599+gem.x*282/worldW,gy=32+gem.y*164/worldH;
     circle(gx,gy,13,'#013830');stamp(3,gx,gy,23);
   }
   const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
+    if(p.ghost){
+      circle(x,y,13,'#152238');c.fillStyle='#94ffca';c.font='bold 22px Georgia';
+      c.fillText('☠',x-10,y+8);continue;
+    }
     if(p.flagship){c.fillStyle='#ffeb75';c.font='bold 26px Georgia';c.fillText('L',x-8,y+8);continue}
     circle(x,y,9,p===vortex?'#7be7ff':'#ff835e');circle(x,y,4,'#05283f');
   }
@@ -1484,6 +1540,10 @@ function draw(){
     else if(time-digStart<.62)shovelSwing();
   }
   for(const b of volley){
+    if(b.ghost){
+      circle(b.x,b.y,35,'#17ffbc66');circle(b.x,b.y,24,'#083741');
+      circle(b.x,b.y,18,'#64ffd7');circle(b.x,b.y,10,'#ffffff');continue;
+    }
     circle(b.x,b.y,27,'#ff542b');circle(b.x,b.y,21,'#ffc028');circle(b.x,b.y,15,'#341413');
   }
   for(const b of shots){
@@ -1582,7 +1642,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{

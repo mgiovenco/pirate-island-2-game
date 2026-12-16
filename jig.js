@@ -70,10 +70,30 @@ if (AudioEngine) {
           'G--B-d','A-F-E-','D--A-^','d-----'],
     bass:[38,36,34,41,38,41,31,33,38,36,41,34,31,33,38,38]
   };
+  // A slow minor waltz with a low drone, hollow bells and a delayed echo.
+  const dirge={
+    name:'Ghost Tide',step:.32,volume:.31,
+    tune:['A--F-E','D---A-','B--A-G','E--^--',
+          'd--c-A','F--E-D','E--A-^','D-----',
+          'f--e-d','B--G--','c--B-A','^-----',
+          'A--F-D','B--A-G','E--^-A','D-----'],
+    bass:[38,38,31,33,38,34,33,38,38,31,36,33,38,31,33,38]
+  };
   const themes={ruby:{...reel,name:'Port Ruby Reel'},plunder:{...shanty,name:'Plunder Jig'},
-    falls:canopy,snow:snowfall};
+    falls:canopy,snow:snowfall,wrecks:dirge};
   function islandBeat(theme,key,root,t,i){
-    if(theme===canopy){
+    if(theme===dirge){
+      if(!i){
+        tone(root,t,2.5,.38,'triangle');
+        tone(root+7,t+.08,2.2,.19,'sine');
+      }
+      if(i===3)tone(root+12,t,1.35,.21,'triangle');
+      if(key!=='-'){
+        tone(notes[key],t,1.8,.32,'sine');
+        tone(notes[key]+19,t,1.1,.10,'sine');
+        tone(notes[key]+12,t+.47,1.4,.07,'sine');
+      }
+    }else if(theme===canopy){
       if(key!=='-'){
         tone(notes[key]+12,t,.46,.34,'sine');
         tone(notes[key]+24,t,.12,.13,'triangle');
@@ -110,6 +130,7 @@ if (AudioEngine) {
     if(theme===selected)return;
     resetPhrase();
     if(!theme)index=selector.selectedIndex;
+    if(theme===dirge||selected===dirge)master.gain.setValueAtTime(0,ctx.currentTime);
     theme=selected;
     if(theme){
       themeOption.text=theme.name;
@@ -156,7 +177,7 @@ if (AudioEngine) {
       const beats=tune[bar].replace(' ', '');
       [...beats].forEach((key, i) => {
         const t = next + i * step;
-        if(theme===canopy||theme===snowfall)return islandBeat(theme,key,root,t,i);
+        if(theme===dirge||theme===canopy||theme===snowfall)return islandBeat(theme,key,root,t,i);
         if (key !== '-') {
           tone(notes[key] + 12, t, step*2.27, 0.31, voice);
           if(theme){
