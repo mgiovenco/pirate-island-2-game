@@ -176,6 +176,36 @@ function drawSky(){
   }
   c.restore();
 }
+let digStart=-Infinity;
+function shovelSwing(){
+  const t=(time-digStart)/.62;
+  // Raise the handle, strike the ground, then flick the soil upward.
+  const strike=limit((t-.18)/.32,0,1);
+  const scoop=limit((t-.5)*2,0,1);
+  const angle=-.75-.46*Math.min(1,t/.18)+1.77*strike**2-1.28*(1-(1-scoop)**3);
+  c.save();c.translate(hero.x,hero.y+7);c.scale(hero.face||1,1);
+  c.globalAlpha=Math.min(1,(1-t)*6);
+  c.save();c.translate(24,0);c.rotate(angle);
+  c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#452320';
+  c.fillStyle='#cf7837';c.fillRect(-5,-6,80,12);c.strokeRect(-5,-6,80,12);
+  c.fillStyle='#ffc533';c.beginPath();c.roundRect(-21,-16,22,32,7);c.fill();c.stroke();
+  c.fillStyle='#532822';c.fillRect(-15,-9,8,18);
+  c.fillStyle='#afc9da';c.beginPath();c.moveTo(62,-7);c.lineTo(69,-22);
+  c.quadraticCurveTo(100,-25,115,0);c.quadraticCurveTo(100,25,69,22);
+  c.lineTo(62,7);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#f1fcff';c.beginPath();c.moveTo(72,-17);
+  c.quadraticCurveTo(96,-17,108,0);c.lineTo(72,-6);c.fill();
+  c.fillStyle='#6887a0';c.fillRect(64,-3,27,6);
+  c.restore();
+  if(scoop>0){
+    for(let i=0;i<10;i++){
+      const x=114+(i-3)*17*scoop;
+      const y=57-(70+(i*37)%90)*4*scoop*(1-scoop);
+      circle(x,y,(5+i%4)*(1-scoop),['#69331c','#b2642a','#e29b47'][i%3]);
+    }
+  }
+  c.restore();
+}
 function swordArc(){
   const t=limit(1-(swing-time)/.31,0,1);
   const a=-1.95+3.6*(1-(1-t)**2);
@@ -380,6 +410,7 @@ function victoryScene(){
   c.restore();
 }
 function hunt(){
+  digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];
   digSites.forEach((sites,id)=>{
@@ -533,6 +564,9 @@ function canBoard(){if(inTown())return dist(hero,dock)<133;return dist(hero,ship
 function dig(){
   if(!live||paused||victory||aboard||inBar||inTown())return;
   const m=near();
+  if(m)hero.face=Math.sign(m.x-hero.x)||hero.face||1;
+  digStart=time;
+  swing=0;
   if(!m){tell('Stand on a red X to dig.');return}
   if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
   m.found=true;
@@ -607,6 +641,7 @@ function attack(target){
     const ball={x:ship.x+60*Math.cos(a),y:ship.y+60*Math.sin(a),a,life:1.85};
     shots.push(ball);burst(ball,'#fff3c1',8);
   }else{
+    digStart=-Infinity;
     swing=time+.31;
     const foe=enemies.filter(e=>e.life>0&&dist(hero,e)<230).sort((a,b)=>dist(hero,a)-dist(hero,b))[0];
     if(foe){
@@ -942,6 +977,7 @@ function draw(){
     sprite(0,hero,126,hero.face,Math.sin(walk)*.045,-7*Math.abs(Math.sin(walk)));
     c.globalAlpha=1;
     if(swing>time)swordArc();
+    else if(time-digStart<.62)shovelSwing();
   }
   for(const b of volley){
     circle(b.x,b.y,27,'#ff542b');circle(b.x,b.y,21,'#ffc028');circle(b.x,b.y,15,'#341413');
