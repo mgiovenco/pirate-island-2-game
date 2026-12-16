@@ -402,6 +402,8 @@ function tavernCrowd(){
   const cast=[0,1,2,3,4];
   dancers=dancers.map(([x,y],j)=>({x:x+random(42)-21,y:y+random(40),phase:random(tau),role:cast.length?cast.splice(Math.floor(random(cast.length)),1)[0]:j%2}));
 }
+const snoozer=new Image();
+snoozer.src='snoozer.png';
 const regulars=new Image();
 regulars.src='regulars.png';
 function drawRegulars(){
@@ -450,10 +452,10 @@ function drawRegulars(){
   c.restore();
 }
 function drawGuests(){
-  for(const [x,y,flip] of [[1630,685,-1],[1490,1090,-1]]){
-    c.save();c.translate(x,y);c.scale(flip,1);
-    c.drawImage(castArt,601,728,653,491,-119,-88+3*Math.sin(jigTime*2+x),238,179);c.restore();
-  }
+  c.save();c.translate(1630,685);c.scale(-1,1);
+  c.drawImage(castArt,601,728,653,491,-119,-88+3*Math.sin(jigTime*2+1630),238,179);
+  c.restore();
+  c.drawImage(snoozer,1370,1010+3*Math.sin(jigTime*1.7),240,160);
   for(const d of dancers){
     const beat=jigTime*6.8+d.phase,hop=Math.abs(Math.sin(beat));
     const x=d.x+Math.cos(beat/2)*43;
@@ -1256,7 +1258,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
