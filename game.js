@@ -13,7 +13,7 @@ reefs.src='reefs.png';barArt.src='inn.png';
 const worldW=19300,worldH=12400;
 const islands=[
   [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],[5370,730,'Frost Keep'],
-  [1010,3060,'Blossom Bay'],[5340,3070,'Sunstone Sands'],[8410,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[12400,2250,'Crystal Rift',1.42]
+  [1010,3060,'Blossom Bay'],[5340,3070,'Sunstone Sands'],[8410,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1550,11100,'Crystal Rift',1.42]
 ].map(([x,y,name,size=1])=>({x,y,name,size}));
 const jungle=islands[5], town=islands[6];
 let inBar=false;
@@ -857,8 +857,19 @@ const rocks=[
  [7460,5470,3,400],[7890,4710,0,345],[8220,6030,0,220],[8840,5210,1,760],
  [9650,4840,0,255],[9980,6090,3,320],[10260,5350,0,290]
 ].map(([x,y,kind,w])=>({x,y,kind,w}));
+// Stagger the fixed wrecks south of Port Plunder, leaving a route around both ends.
+const wreckArt=new Image();
+wreckArt.src='wrecks.png';
+const graveyard=[
+  [15500,10140,0,530],[16540,10040,3,400],[17560,10200,1,470],[18580,10080,2,560],
+  [16030,10940,2,510],[17040,11040,0,610],[18090,10940,3,430],
+  [15460,11760,1,480],[16530,11810,3,380],[17590,11800,2,540],[18610,11700,0,445]
+].map(([x,y,frame,w])=>({x,y,frame,w,kind:3}));
+const inGraveyard=p=>p.x>14900&&p.y>9690;
+rocks.push(...graveyard);
 const shoals=rocks.flatMap(r=>r.kind===1?
   [-1,1].map(d=>({x:r.x+d*r.w*.31,y:r.y,r:158})):
+  r.frame!==undefined?[{x:r.x,y:r.y,r:r.w*.39+142}]:
   [{x:r.x,y:r.y,r:r.w*.34+66}]);
 const deep={x:12200,y:5130}, vortex={x:6300,y:8040};
 const zones=[],fixedRocks=rocks.length,fixedShoals=shoals.length;
@@ -924,8 +935,10 @@ function avoidRocks(){
     ship.x=rock.x+rock.r*Math.cos(a);ship.y=rock.y+rock.r*Math.sin(a);
   }
 }
-const salvage=()=>aboard&&rocks.find(r=>r.kind===3&&!r.used&&dist(r,ship)<410);
+const salvage=()=>aboard&&rocks.find(r=>r.kind===3&&!r.used&&
+  (r.frame===undefined||r.frame===3)&&dist(r,ship)<410);
 function regionName(p){
+  if(inGraveyard(p))return 'Shipwreck Sound';
   if(dist(p,vortex)<1150)return 'The Maelstrom';
   if(dist(p,deep)<1450)return 'Shark Deep';
   const zone=zones.find(z=>dist(z,p)<1250);
@@ -946,6 +959,16 @@ function marker(p,glyph,color){
 function drawReefs(){
   for(const r of rocks){
     if(Math.abs(r.x-cx-W/2)>W/2+500||Math.abs(r.y-cy-H/2)>H/2+600)continue;
+    if(r.frame!==undefined){
+      const w=r.w,h=w/2;
+      c.save();c.translate(r.x,r.y);
+      c.fillStyle='#00324c66';c.beginPath();c.ellipse(0,0,w*.49,h*.45,0,0,tau);c.fill();
+      c.scale(r.y>11500?-1:1,1);
+      c.drawImage(wreckArt,r.frame%2*887,r.frame<2?0:448,887,439,-w/2,-h*.73,w,h);
+      c.restore();
+      if(r.frame===3&&!r.used)marker(r,'+','#198259');
+      continue;
+    }
     const h=r.w*(r.kind===1?.8:r.kind===2?1.18:1);
     const top=r.y-h*.78;
     if(r.kind>=4)c.drawImage(depths,r.kind===4?0:642,573,r.kind===4?640:612,680,r.x-r.w/2,top,r.w,h);
@@ -1037,6 +1060,7 @@ function interact(){
   if(inTown()&&!canBoard()){tell('Go to the heart or return to the anchor.');return}
   if(aboard){
     if(count()===marks.length&&delivered===5){hunt();tell('New hunt! Twenty-one new treasures await.');return}
+    if(inGraveyard(ship)){tell('Sail around the wrecks · Green + repairs your hull');return}
     const island=closest(ship);
     if(radius(ship,island)>1.28){tell('Sail closer to the beach!');return}
     Object.assign(hero,offset(ship,island,-74),{island}); inland(hero);
@@ -1387,14 +1411,17 @@ function chart(){
     if(island===town){
       circle(x,y,20,'#b92138');c.fillStyle='#fff';c.font='bold 29px Georgia';c.fillText('♥',x-13,y+10);continue;
     }
-    c.fillStyle=island===volcano&&admiral.life>0?'#ff7035':cleared(island)?'#54e3af':'#ffd26b';
+    c.fillStyle=island===islands[7]&&!cleared(island)?'#c77aff':island===volcano&&admiral.life>0?'#ff7035':cleared(island)?'#54e3af':'#ffd26b';
     c.beginPath();
     for(const {a} of island.edges)c.lineTo(1599+a.x*282/worldW,32+a.y*164/worldH);
     c.closePath();c.fill();
     if(island.scenery)continue;
     if(cleared(island)){c.fillStyle='#143742';c.font='bold 28px Arial';c.fillText('✓',x-11,y+10)}
   }
-  for(const r of rocks)circle(1599+r.x*282/worldW,32+r.y*164/worldH,r.kind===2?6:3,r.kind===2?'#fffd99':'#aacbd3');
+  for(const r of rocks){
+    const color=r.frame!==undefined?(r.frame===3&&!r.used?'#61ff99':'#ffa66f'):r.kind===2?'#fffd99':'#aacbd3';
+    circle(1599+r.x*282/worldW,32+r.y*164/worldH,r.kind===2?6:r.frame!==undefined?4:3,color);
+  }
   for(const p of [vortex,...predators.filter(m=>m.mega||m.kraken||m.flagship)]){
     for(const gem of jewels){
     const gx=1599+gem.x*282/worldW,gy=32+gem.y*164/worldH;
@@ -1479,7 +1506,7 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown()||exploring();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
@@ -1495,6 +1522,8 @@ function draw(){
     inTown()?'♥ Tavern to the north · ⚓ Ship to the south':nearPort()?'Dock at Port Ruby for free healing!':
     aboard&&dist(ship,vortex)<620?'Sail away from the spiral!':
     jewels.length&&aboard?'Green jewel at '+jewels[0].island.name+' · Walk over it!':
+    aboard&&inGraveyard(ship)?'Shipwreck Sound · Steer around wrecks · Green + repairs':
+    aboard&&ship.x<3300&&ship.y>9600?(radius(ship,islands[7])<=1.28?'Crystal Rift · Press E to land':'Crystal Rift · Sail toward the purple island'):
     aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'Purple anchor · Port Plunder in the southeast':
     aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
     near()?'Press X or tap Dig!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
@@ -1553,7 +1582,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
