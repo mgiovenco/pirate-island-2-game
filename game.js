@@ -231,11 +231,91 @@ const residents=[
   [9,286,738,142,66,.48],[9,200,378,120,50,.49],
   [10,1322,522,123,59,.67],[10,866,877,109,61,.51]
 ].map(([id,x,y,h,range=0,speed=0],j)=>({id,x,y,h,range,speed,j}));
+// The music stone uses game time so the whole celebration pauses together.
+let danceStart=-Infinity;
+const atStone=()=>!aboard&&hero.island===refuge&&dist(hero,refuge)<195;
+const celebrating=()=>time-danceStart<14;
+const colors=['#ff577e','#49fff4','#ffda39','#c799ff','#91ff53'];
+function ringPosition(a){
+  const t=time-danceStart;
+  const inner=a.j<9;
+  const angle=tau*(inner?a.j/9:(a.j-9)/(residents.length-9))+
+    (inner?1:-1)*.21*limit(t-3,0,8);
+  return {x:refuge.x+(inner?330:610)*Math.cos(angle),
+          y:refuge.y+(inner?225:391)*Math.sin(angle)};
+}
+function drawStone(){
+  c.save();c.translate(refuge.x,refuge.y);
+  const active=celebrating();
+  c.fillStyle='#24382166';c.beginPath();c.ellipse(0,57,114,31,0,0,tau);c.fill();
+  // Layered stone plinth, mossy cap and recessed brass music button.
+  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#283e41';
+  function slab(x,y,w,h,r,color){
+    c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();c.stroke();
+  }
+  slab(-93,15,186,54,15,'#617473');
+  slab(-80,1,160,46,13,'#a9b29b');
+  slab(-65,-104,130,134,23,'#596e70');
+  slab(-65,-111,122,128,21,'#bfc8ae');
+  slab(-72,-119,144,27,11,'#658b47');
+  c.fillStyle='#a7da50';c.fillRect(-54,-116,78,7);
+  for(const x of [-74,74])for(const y of [29,54])circle(x,y,5,'#eff1bd');
+  c.translate(0,-39);
+  circle(0,0,48,'#2e4541');circle(0,0,41,'#f8b73b');
+  circle(0,0,35,active?'#08797f':'#674221');
+  c.shadowColor=active?'#29ffe8':'#ffd04c';c.shadowBlur=12+6*Math.sin(time*4);
+  c.fillStyle=active?'#b3fff3':'#fff7aa';c.textAlign='center';c.font='bold 57px Georgia';
+  c.fillText('♫',0,18);
+  for(let j=0;j<5;j++){
+    const f=(time*.65+j/5)%1;
+    c.globalAlpha=Math.sin(f*Math.PI);
+    c.fillStyle=colors[j];c.font='bold 36px Georgia';
+    c.fillText('♪',68*Math.sin(j*4+f*2),-85-96*f);
+  }
+  c.restore();
+}
+function drawFestival(){
+  const t=time-danceStart;
+  if(t<3||t>12)return;
+  c.save();c.translate(refuge.x,refuge.y);c.lineCap='round';
+  for(let j=0;j<14;j++){
+    const age=t-3-j*.54;
+    if(age<0||age>1.5)continue;
+    const x=(j%2?1:-1)*(245+325*Math.abs(Math.sin(j*7)));
+    const y=-227-91*Math.abs(Math.cos(j*5));
+    const color=colors[j%colors.length];
+    c.globalAlpha=1;
+    if(age<.4){
+      const py=y+395*(1-age/.4)**2;
+      c.fillStyle=color;c.fillRect(x-3,py,6,34);circle(x,py,7,'#fff7b4');
+      continue;
+    }
+    const f=(age-.4)/1.1;
+    c.globalAlpha=1-f*f;
+    // Dark rims keep the sparks visible against the bright canopy.
+    c.strokeStyle=color;c.lineWidth=7*(1-f)+2;
+    for(let k=0;k<28;k++){
+      const a=tau*k/28+j,r=k%2?128:201;
+      const dx=r*Math.cos(a),dy=r*Math.sin(a);
+      const u=Math.max(0,f-.09);
+      const px=dx*f*(2-f),py=dy*f*(2-f)+120*f*f;
+      c.beginPath();c.moveTo(x+dx*u*(2-u),y+dy*u*(2-u)+120*u*u);
+      c.lineTo(x+px,y+py);
+      c.save();c.strokeStyle='#3d19429c';c.lineWidth+=5;c.stroke();c.restore();
+      c.stroke();circle(x+px,y+py,5,'#fff9b6');
+    }
+  }
+  c.restore();
+}
 function animalPosition(a){
   if(a.sprite!==undefined)return local(glacier,(a.x+a.range*Math.sin(time*a.speed))/2,a.y/2);
   const phase=time*a.speed+a.j;
   const lift=a.id===0?43*Math.cos(phase*2):a.id===8?28*Math.sin(phase*3):0;
-  return local(refuge,(a.x+a.range*Math.sin(phase))/2,(a.y+lift)/2);
+  const home=local(refuge,(a.x+a.range*Math.sin(phase))/2,(a.y+lift)/2);
+  if(!celebrating())return home;
+  const t=time-danceStart,slot=ringPosition(a);
+  const f=limit(Math.min(t,14-t)/3,0,1),mix=f*f*(3-2*f);
+  return {x:home.x+(slot.x-home.x)*mix,y:home.y+(slot.y-home.y)*mix};
 }
 function wildlifeGroup(){
   return hero.island===glacier
@@ -387,6 +467,8 @@ function drawLandmarks(){
       circle(lip.x+width*2*Math.sin(n*7)-f*11,lip.y+drop*2*f,3+f*3,'#eaffffaa');
     }
   }
+  drawStone();
+  const elapsed=time-danceStart,dancing=elapsed>=3&&elapsed<11;
   for(const a of residents){
     const {x,y}=animalPosition(a),t=time+a.j;
     c.save();c.translate(x,y);
@@ -394,7 +476,13 @@ function drawLandmarks(){
     if(a.id>=3&&a.id!==8){
       c.fillStyle='#26450f55';c.beginPath();c.ellipse(0,size*.4,size*.32,9,0,0,tau);c.fill();
     }
-    c.scale((a.range?Math.cos(time*a.speed+a.j):a.x<768?1:-1)>0?1:-1,1);
+    const facing=celebrating()?refuge.x-x:a.range?Math.cos(time*a.speed+a.j):768-a.x;
+    c.scale(facing>0?1:-1,1);
+    if(dancing){
+      const beat=(elapsed-3)*tau+(a.j%2)*Math.PI;
+      c.translate(13*Math.sin(beat),-(28+a.id*2)*Math.sin(beat/2)**2);
+      c.rotate(.23*Math.sin(beat));
+    }
     c.rotate(a.id===2?.13*Math.sin(t):.05*Math.cos(t*4));
     c.translate(0,a.id===0?12*Math.sin(t*6):a.range?-7*Math.abs(Math.sin(t*5)):0);
     if(a.id===7)c.translate(0,-27*Math.max(0,Math.sin(t*4))**3);
@@ -792,7 +880,7 @@ function victoryScene(){
   c.restore();
 }
 function hunt(){
-  seen.clear();polarSeen.clear();
+  seen.clear();polarSeen.clear();danceStart=-Infinity;
   digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];barrels.length=0;
@@ -1055,12 +1143,16 @@ function interact(){
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0;
     if(exploring())window.locationMusic?.(island===refuge?'falls':'snow');
-    tell(exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    tell(island===refuge?'Find the music stone in the middle of Rainbow Falls!':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+  } else if(atStone()&&!celebrating()){
+    danceStart=time;
+    tell('The animals are coming! Stay for the fireworks!');
   } else if(exploring()&&!canBoard()){
     tell(wildlifeClue());
   } else if(near()){
     tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
+    danceStart=-Infinity;
     if(visiting()||exploring())window.locationMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
@@ -1599,6 +1691,7 @@ function draw(){
     c.beginPath();c.moveTo(23,0);c.lineTo(-13,-16);c.lineTo(-7,0);c.lineTo(-13,16);c.closePath();
     c.strokeStyle='#052443';c.lineWidth=6;c.stroke();c.fillStyle='#55edff';c.fill();c.restore();
   }
+  if(celebrating())drawFestival();
   // Indoor backgrounds and overlays use screen coordinates, independent of the camera.
   c.setTransform(.8,0,0,.8,0,0);
   if(inBar)barScene();
@@ -1609,8 +1702,9 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown()||exploring();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
-  const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':
+    label==='Dance'?'Press E or tap Dance at the music stone!':time<until?flash:
     !aboard&&hero.island===volcano&&near()?'Press X or tap Dig!':
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge lava and flashing barrels!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
