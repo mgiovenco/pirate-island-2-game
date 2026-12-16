@@ -36,7 +36,7 @@ let dx=0,dy=0,walk=0,swing=0,flash='',until=0;
 let enemies=[], marks=[], shots=[], sparks=[];
 const near = () => marks.find(m=>!m.found && dist(hero,m)<105);
 const count = () => marks.filter(m=>m.found).length;
-const cleared = island=>island===volcano?admiral.life<=0:!marks.some(m=>m.island===island&&!m.found);
+const cleared = island=>(island!==volcano||admiral.life<=0)&&!marks.some(m=>m.island===island&&!m.found);
 const tell = msg => { flash=msg; until=time+2; };
 
 const contours=[
@@ -142,7 +142,7 @@ const atQuay=()=>!aboard&&hero.island===quay;
 const nearQuay=()=>aboard&&radius(ship,quay)<1.38;
 const gangway={x:quay.x-14,y:quay.y+408};
 const stalls=[
-  {x:quay.x-315,y:quay.y-24,label:'Bananas'},
+  {x:quay.x-315,y:quay.y-24,label:'Bananas · Full heal'},
   {x:quay.x+396,y:quay.y-24,label:'Cannonballs'}
 ];
 const seller=()=>atQuay()&&stalls.find(s=>dist(hero,s)<158);
@@ -166,8 +166,9 @@ function drawQuay(){
 }
 function trade(stall){
   if(stall===stalls[0]){
-    if(hp>=5){tell('Already full! Save a banana for later.');return}
-    hp++;tell('A banana on the house! +1 heart');
+    if(hp>=5){tell('Already at full health!');return}
+    hp=5;tell('Fully healed! All five hearts restored.');
+    burst(hero,'#74ff99',18);
   }else{
     goldShots=5;tell('5 gold shots · Double damage at sea!');
   }
@@ -178,7 +179,7 @@ const rainforest=new Image();
 rainforest.src='rainforest.png';
 const falls=new Image(),fauna=new Image();
 falls.src='falls.png';fauna.src='fauna.png';
-const glacier={name:'Snowcap Sound',x:9600,y:11100,size:1.25};
+const glacier={name:'Snowcap Sound',x:9600,y:11100,size:1.25*Math.SQRT2};
 const iceArt=new Image(),polarArt=new Image();
 iceArt.src='glacier.png';polarArt.src='polar.png';
 const exploring=()=>!aboard&&(hero.island===refuge||hero.island===glacier);
@@ -195,7 +196,8 @@ const colony=[
   [5,708,820,113],[1,801,452,94,119,.56]
 ].map(([sprite,x,y,h,range=0,speed=0])=>({sprite,id:sprite%3,x,y,h,range,speed}));
 function drawGlacier(){
-  if(Math.abs(glacier.x-cx-W/2)>2000||Math.abs(glacier.y-cy-H/2)>1400)return;
+  const width=1680*glacier.size,height=1216*glacier.size;
+  if(Math.abs(glacier.x-cx-W/2)>(W+width)/2||Math.abs(glacier.y-cy-H/2)>(H+height)/2)return;
   for(const a of colony){
     const {x,y}=animalPosition(a),crop=polarCrops[a.sprite];
     const t=time*a.speed,beat=time*7+a.x;
@@ -207,9 +209,9 @@ function drawGlacier(){
     c.drawImage(polarArt,...crop,-w/2,-a.h/2,w,a.h);
     c.restore();
   }
-  for(let n=0;n<270;n++){
-    const x=glacier.x-1050+(n*457+time*33)%2100+26*Math.sin(n+time);
-    const y=glacier.y-760+(n*127+time*(48+n%55))%1520;
+  for(let n=0;n<540;n++){
+    const x=glacier.x-width/2+(n*457+time*33)%width+26*Math.sin(n+time);
+    const y=glacier.y-height/2+(n*127+time*(48+n%55))%height;
     circle(x,y,2+n%4,'#ffffffbd');
   }
 }
@@ -405,6 +407,7 @@ function drawLandmarks(){
 const digSites=new Map([
   [cove,[[121,213],[178,190],[272,131],[364,123],[534,119],[619,126],
          [128,346],[222,341],[304,389],[356,441],[413,410],[555,427]]],
+  [volcano,[[145,140],[310,103],[601,126],[670,294],[475,390],[195,388]]],
   [crystal,[[647,65],[454,149],[331,182],[500,225],[298,311],[247,394]]]
 ]);
 // Weather runs on game time, so pausing freezes both the sky and the sea.
@@ -792,15 +795,21 @@ function hunt(){
   seen.clear();polarSeen.clear();
   digStart=-Infinity;
   shuffleSeas();
-  marks=[];enemies=[];
+  marks=[];enemies=[];barrels.length=0;
   digSites.forEach((sites,island)=>{
     for(const [x,y] of sites){
       const m={island,...local(island,x+random(12)-6,y+random(12)-6),found:false};
       inland(m);marks.push(m);
     }
-    for(let n=0;n<5;n++){
-      const [x,y]=sites[Math.floor((n+.5)*sites.length/5)];
+    const patrolSize=island===volcano?sites.length:5;
+    for(let n=0;n<patrolSize;n++){
+      const [x,y]=sites[Math.floor((n+.5)*sites.length/patrolSize)];
       const foe={island,...local(island,x+random(148)-74,y+random(148)-74),angle:random(tau),turn:0,life:2};
+      if(island===volcano){
+        foe.fire=true;
+        foe.barrel=n%3===1;
+        foe.life=foe.barrel?2:3;
+      }
       inland(foe);enemies.push(foe);
     }
   });
@@ -1011,7 +1020,7 @@ function interact(){
   if(atQuay()&&!canBoard()){
     const vendor=seller();
     if(vendor)trade(vendor);
-    else tell('Bananas on the left · Cannonballs on the right');
+    else tell('Full healing on the left · Cannonballs on the right');
     return;
   }
   if(nearPlunder()){
@@ -1046,7 +1055,7 @@ function interact(){
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0;
     if(exploring())window.locationMusic?.(island===refuge?'falls':'snow');
-    tell(exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    tell(exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(exploring()&&!canBoard()){
     tell(wildlifeClue());
   } else if(near()){
@@ -1057,15 +1066,52 @@ function interact(){
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');
 }
+// Once lit, a barrel stays on the ground even if its carrier falls.
+const barrels=[],blastRadius=175;
+function lightBarrel(e){
+  if(e.lit)return;
+  e.lit=true;
+  barrels.push({x:e.x,y:e.y,at:time+1.65,carrier:e});
+}
+function updateBarrels(){
+  for(let i=barrels.length-1;i>=0;i--){
+    const b=barrels[i];
+    if(time<b.at)continue;
+    barrels.splice(i,1);
+    b.carrier.life=0;
+    burst(b,'#ff5723',45);burst(b,'#ffe486',24);
+    if(!aboard&&hero.island===volcano&&safe<=time&&dist(hero,b)<blastRadius)
+      hurt(1,'Boom! Run outside the flashing ring!');
+  }
+}
+function drawBarrels(){
+  for(const b of barrels){
+    const t=b.at-time;
+    c.save();c.translate(b.x,b.y);
+    circle(0,0,blastRadius,'#ff361d42');
+    c.strokeStyle=Math.sin(t*19)>0?'#fffbc1':'#ff5014';c.lineWidth=7;
+    c.beginPath();c.arc(0,0,blastRadius,0,tau);c.stroke();
+    circle(0,0,blastRadius*limit(1-t/1.65,0,1),'#ff920652');
+    if(b.carrier.life<=0){
+      c.fillStyle='#ba251a';c.strokeStyle='#481c16';c.lineWidth=5;
+      c.beginPath();c.roundRect(-24,-27,48,54,9);c.fill();c.stroke();
+      c.fillStyle='#ffc54a';for(const y of [-21,15])c.fillRect(-26,y,52,6);
+      c.fillStyle='white';c.font='bold 26px Georgia';c.textAlign='center';c.fillText('!',0,10);
+    }
+    circle(0,-36,6+3*Math.sin(t*31),'#fff292');
+    c.restore();
+  }
+}
 function damage(e,amount) {
   e.life-=amount;
+  if(e.barrel)lightBarrel(e);
   if(e.life<=0)score+=e.boss?500:e.snake?40:25;
   burst(e,e.life<=0?'#fff9dc':'#ffae40');
   if(e.admiral&&e.life<=0){
     eruption=[];jewels.push({x:e.x,y:e.y,island:volcano});
     burst(e,'#50ffbb',60);tell('Admiral Ash fell! Walk over his jewel.');
   }else if(e.boss&&e.life<=0){tell('The crown is yours! Dig at the center.');burst(e,'#ffcf32',48)}
-  if(e.life>0&&!e.boss){
+  if(e.life>0&&!e.boss&&!e.lit){
     e.x+=(e.x-hero.x)*.5; e.y+=(e.y-hero.y)*.5; inland(e);
   }
 }
@@ -1158,21 +1204,39 @@ function meter(x,y,w,fraction,title){
     c.strokeText(title,x,y-12);c.fillStyle='#fff5c4';c.fillText(title,x,y-12);c.restore();
   }
 }
+const deckArt=new Image();
+deckArt.src='deckhands.png';
+function deckSprite(cell,x,y,size,flip=1){
+  const w=deckArt.width/2,h=deckArt.height/2;
+  c.save();c.translate(x,y);c.scale(flip,1);
+  c.drawImage(deckArt,cell%2*w,Math.floor(cell/2)*h,w,h,-size/2,-size/2,size,size);
+  c.restore();
+}
 function vessel(){
   const angle=ship.angle+Math.PI/2,bob=4*Math.sin(time*2);
   c.save();c.translate(ship.x,ship.y+bob);c.rotate(angle);c.scale(shipScale,shipScale);
   c.drawImage(galleon,-112,-137,224,274);
-  // Deck positions turn with the ship, while the crew remain upright.
-  for(let j=aboard?0:1;j<3;j++){
-    const t=time*(j===2?1.85:1.1)+j*2;
-    c.save();c.translate(26*Math.sin(t),-48+j*51+4*Math.cos(t*2));
-    c.rotate(-angle);
-    const face=Math.cos(t+angle)>0?1:-1;
-    const bounce=-3*Math.abs(Math.sin(t*5));
-    if(j===0)sprite(0,{x:0,y:0},57,face,0,bounce);
-    else token(j,0,bounce,j===1?56:44,face);
-    c.restore();
+  // Enlarge just the square sail around its yard without changing the hull.
+  c.save();c.translate(0,-82);c.scale(1.17,1.24);c.translate(0,82);
+  c.beginPath();c.moveTo(-43,-81);c.quadraticCurveTo(0,-94,43,-81);
+  c.arc(43,-81,5,-Math.PI/2,Math.PI/2);
+  c.lineTo(46,-54);c.quadraticCurveTo(0,-68,-46,-54);
+  c.lineTo(-43,-76);c.arc(-43,-81,5,Math.PI/2,Math.PI*1.5);
+  c.closePath();c.clip();
+  c.drawImage(galleon,-112,-137,224,274);c.restore();
+  // Keep the crew upright as the ship turns under them.
+  function station(x,y,paint){
+    c.save();c.translate(x,y);c.rotate(-angle);paint();c.restore();
   }
+  const stride=Math.sin(time*1.15);
+  if(aboard)station(14*stride,-24,()=>sprite(0,{x:0,y:0},53,stride>0?1:-1,0,-2*Math.abs(Math.sin(time*6))));
+  station(-31,17+13*stride,()=>token(1,0,0,46,1));
+  station(31,7+11*Math.cos(time),()=>deckSprite(3,0,0,50,-1));
+  station(14*Math.sin(time*2),48,()=>token(2,0,-3*Math.abs(Math.sin(time*7)),34));
+  station(0,93,()=>{
+    c.rotate(.08*Math.sin(time*2));
+    deckSprite(2,0,0,57);
+  });
   c.restore();
   if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale),220,hull/10);
 }
@@ -1246,6 +1310,7 @@ function update(dt){
     if(e){damage(e,2);b.life=0}
   }
   shots=shots.filter(b=>b.life>0);
+  updateBarrels();
   enemies=enemies.filter(e=>e.life>0);
   const entered=aboard&&inGraveyard(ship);
   if(entered!==haunted){
@@ -1257,12 +1322,16 @@ function update(dt){
   for(const e of enemies){
     if(e.admiral){summit(dt);continue}
     if(e.boss){guardTemple(dt);continue}
-    const chase=!aboard&&dist(hero,e)<315&&safe<time;
+    if(e.lit)continue;
+    const chase=!aboard&&hero.island===e.island&&dist(hero,e)<315&&safe<time;
+    if(e.barrel&&chase&&dist(hero,e)<135){
+      lightBarrel(e);tell('Run outside the flashing ring!');continue;
+    }
     if(chase)e.angle=Math.atan2(hero.y-e.y,hero.x-e.x);
     else if(e.turn<time){e.turn=time+.7+random(2);e.angle=random(tau)}
     const step=dt*(chase?(e.snake?165:102):57);
     e.x+=step*Math.cos(e.angle);e.y+=step*Math.sin(e.angle);inland(e);
-    if(chase&&dist(hero,e)<63){
+    if(chase&&!e.barrel&&dist(hero,e)<63){
       if(e.snake)venom=time+2;
       hurt(1,e.snake?'Snake bite! Dig or board to cure venom.':'');
     }
@@ -1477,7 +1546,7 @@ function draw(){
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
-  drawGlacier();drawLandmarks();drawQuay();drawPlunder();drawSummit();drawThreats();vessel();
+  drawGlacier();drawLandmarks();drawQuay();drawPlunder();drawSummit();drawBarrels();drawThreats();vessel();
   if(atQuay())marker(gangway,'⚓','#00866a');
   else if(visiting())marker(pier,'⚓','#9138ca');
   else if(inTown()){
@@ -1497,7 +1566,11 @@ function draw(){
       token(4,e.x,e.y+4*Math.sin(time*6),222);
       meter(e.x,e.y-142,270,e.life/16,'Jungle King');continue;
     }
-    if(e.snake)token(3,e.x,e.y+4*Math.sin(8*time),99,Math.cos(e.angle)>0?1:-1);
+    if(e.fire){
+      const bob=-5*Math.abs(Math.sin(time*7));
+      circle(e.x,e.y+30,34,'#ff641966');
+      deckSprite(e.barrel?1:0,e.x,e.y+bob,114,Math.cos(e.angle)>0?1:-1);
+    }else if(e.snake)token(3,e.x,e.y+4*Math.sin(8*time),99,Math.cos(e.angle)>0?1:-1);
     else sprite(1,e,94,Math.cos(e.angle)>0?-1:1,Math.sin(time*9+e.turn)*.06,-5*Math.abs(Math.sin(time*7)));
     if(e.life===1)circle(e.x,e.y-58,7,'#da3827');
   }
@@ -1536,13 +1609,14 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown()||exploring();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
-    !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
+    !aboard&&hero.island===volcano&&near()?'Press X or tap Dig!':
+    !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge lava and flashing barrels!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
     aboard&&closest(ship)===glacier?'Snowcap Sound ❄ · Look for polar wildlife!':
     aboard&&closest(ship)===refuge?'Rainbow Falls ✿ · Peaceful wildlife sanctuary':
-    atQuay()?(seller()?'Trade · '+seller().label+' on the house':'Merchant’s Quay · Stalls north, ship south'):
+    atQuay()?(seller()===stalls[0]?'Press E to restore all five hearts':seller()?'Trade · '+seller().label+' on the house':'Merchant’s Quay · Stalls north, ship south'):
     nearQuay()?'Dock at Merchant’s Quay · E':
     aboard&&ship.x>14800&&ship.y<2400?'Green anchor · Merchant’s Quay in the northeast':
     visiting()?(canBoard()?'Press E to board your ship':'Port Plunder · Ship at the south pier ↓'):
@@ -1611,7 +1685,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
