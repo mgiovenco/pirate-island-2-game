@@ -13,7 +13,7 @@ reefs.src='reefs.png';barArt.src='inn.png';
 const worldW=19300,worldH=13900;
 const islands=[
   [3200,1900,'Skull Cove',1.283],
-  [9320,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1950,12000,'Crystal Rift',2.038]
+  [9320,6650,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1950,12000,'Crystal Rift',2.038]
 ].map(([x,y,name,size=1])=>({x,y,name,size}));
 const [cove,jungle,town,crystal]=islands;
 let inBar=false;
@@ -173,7 +173,7 @@ function trade(stall){
   }
   burst(stall,'#ffdb4b',12);
 }
-const refuge={name:'Rainbow Falls',x:14400,y:1430,size:2};
+const refuge={name:'Rainbow Falls',x:12500,y:1430,size:2};
 const rainforest=new Image();
 rainforest.src='rainforest.png';
 const falls=new Image(),fauna=new Image();
@@ -815,7 +815,7 @@ function hunt(){
   boss={island:jungle,boss:true,x:jungle.x,y:jungle.y,life:16,angle:0,slam:0,ready:0};
   enemies.push(boss);
   for(const p of [...marks,...enemies])inland(p);
-  predators=[[6460,1880],[5200,2350],[9210,5740],[deep.x,deep.y]]
+  predators=[[6460,1880],[5200,2350],[9340,3040],[deep.x,deep.y]]
     .map(([x,y],i)=>({x,y,home:{x,y},kraken:i===0,mega:i===3,life:[18,4,4,22][i],angle:i,turn:0}));
   startQuest();
   for(const r of rocks)r.used=false;
@@ -828,13 +828,13 @@ function burst(p,color,n=16) {
     sparks.push({x:p.x,y:p.y,vx:v*Math.cos(a),vy:v*Math.sin(a),life:.32+random(.33),color});
   }
 }
-// The southern passage has solid shoals and two navigable stone arches.
+// Keep the approaches to Fang Isle clear of the northern and western reefs.
 const rocks=[
  [2620,4990,2,430],[3230,5340,0,315],[3660,4720,0,240],[3740,5800,0,360],
  [4260,5240,1,750],[4750,4550,0,290],[4900,6010,0,280],[5360,5200,0,390],
  [5950,5630,3,340],[6130,4600,0,285],[6680,5130,0,205],[6860,6180,0,390],
- [7460,5470,3,400],[7890,4710,0,345],[8220,6030,0,220],[8840,5210,1,760],
- [9650,4840,0,255],[9980,6090,3,320],[10260,5350,0,290]
+ [7190,5620,3,400],[7890,4710,0,345],[7550,3470,0,220],[9800,1760,1,760],
+ [10310,2220,0,255],[9580,990,3,320],[10200,1210,0,290]
 ].map(([x,y,kind,w])=>({x,y,kind,w}));
 // Stagger the fixed wrecks south of Port Plunder, leaving a route around both ends.
 const wreckArt=new Image();
@@ -855,7 +855,7 @@ const zones=[],fixedRocks=rocks.length,fixedShoals=shoals.length;
 function shuffleSeas(){
   // Shuffle whole encounters between well-separated patches of open water.
   zones.length=0;rocks.length=fixedRocks;shoals.length=fixedShoals;
-  const sites=[[1610,8420],[3990,9010],[8880,8710],[11550,9000],[13230,7040]];
+  const sites=[[1610,8420],[3990,9010],[7980,1520],[11550,9000],[13230,7040]];
   for(const [name,kind] of [['Sunken Temple',4],['Coral Maze',5],['Lost Fleet',3],['Lantern Reach',2],['Twin Arches',1]]){
     const [x,y]=sites.splice(Math.floor(random(sites.length)),1)[0];
     const z={name,kind,x:x+random(300)-150,y:y+random(300)-150};
@@ -1274,59 +1274,77 @@ function update(dt){
 // Extend the ocean beyond the painted map so the entire coast is navigable.
 const fangArt=new Image();
 fangArt.src='fang.png';
+const seaColor='#057dd7';
+
+// Fade only the painted water. Land, surf and piers can touch the very
+// edge of an image, so a rectangular fade alone would cut into them.
+function blendWater(island,g,x,y,w,h){
+  // Only use the walking boundary for wild shores. Port roofs and
+  // piers extend much farther than the walkable ground.
+  const wild=island===jungle||island===volcano||island===crystal||island===cove;
+  const mask=document.createElement('canvas');
+  mask.width=W/4;mask.height=H/4;
+  const m=mask.getContext('2d');
+  m.imageSmoothingQuality='high';
+  m.drawImage(g.canvas,0,0,mask.width,mask.height);
+  let pixels;
+  try{
+    pixels=m.getImageData(0,0,mask.width,mask.height);
+  }catch(error){
+    // Browsers can block pixel reads when opening index.html from disk.
+    if(error.name==='SecurityError')return;
+    throw error;
+  }
+  const data=pixels.data;
+  for(let j=0;j<mask.height;j++){
+    for(let i=0;i<mask.width;i++){
+      const k=4*(j*mask.width+i);
+      const u=i*4+2,v=j*4+2;
+      const edge=Math.min(u-x,x+w-u,v-y,y+h-v);
+      if(!data[k+3]||(!wild&&edge>=155))continue;
+      const red=data[k],green=data[k+1],blue=data[k+2];
+      const water=limit(Math.min(blue-red-42,blue-green-10,green-red+4)/22,0,1);
+      const t=limit(edge/155,0,1);
+      let alpha=1-water*(1-t*t*(3-2*t));
+      if(wild){
+        const d=coast(local(island,(u-192)/2,(v-128)/2),island).gap/island.size;
+        const f=limit((d-70)/105,0,1);
+        alpha*=1-f*f*(3-2*f);
+        // Ease out even white wave highlights at the crop boundary.
+        alpha*=limit(edge/12,0,1);
+      }
+      if(island===volcano)alpha*=limit((v-y)/40,0,1);
+      data[k+3]=255*alpha;
+    }
+  }
+  m.putImageData(pixels,0,0);
+  g.save();
+  g.globalCompositeOperation='destination-in';
+  g.drawImage(mask,0,0,W,H);
+  g.restore();
+}
 function paintMap(island){
   const map=document.createElement('canvas');map.width=W;map.height=H;
   island.map=map;
   const g=map.getContext('2d');
-  g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
   if(island===tiny){
-    // Palm Key shares the old atlas with the retired cove painting.
+    // Palm Key still shares the original atlas with Port Ruby.
     g.drawImage(coasts,436,277,243,190,1064,682,486,380);
-    for(const [x,y,u,v] of [[1064,0,1100,0],[1550,0,1516,0],[0,682,0,716],[0,1062,0,1030]]){
-      const fade=g.createLinearGradient(x,y,u,v);
-      fade.addColorStop(0,'#057dd7');fade.addColorStop(1,'#057dd700');
-      g.fillStyle=fade;g.fillRect(0,0,W,H);
-    }
+    blendWater(island,g,1064,682,486,380);
     return;
   }
-  if(island===glacier){g.drawImage(iceArt,192,128,1536,1024);return}
-  if(island===refuge){g.drawImage(falls,192,128,1536,1024);return}
-  if(island===quay){g.drawImage(quayArt,192,128,1536,1024);return}
-  if(island===plunder){
-    // The lighthouse and pier reach the very edge of this painting.
-    g.drawImage(portArt,192,128,1536,1024);
-    return;
-  }
-  if(island===jungle)g.drawImage(fangArt,192,128,1536,1024);
-  else if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
-  else if(island===town)g.drawImage(coasts,0,512,768,512,192,128,1536,1024);
-  else g.drawImage(island===cove?coveArt:riftArt,192,128,1536,1024);
-  // Blend the map edges into the open sea.
-  const water='#057dd7';
-  g.fillStyle=water;
-  g.fillRect(0,0,W,128);g.fillRect(0,H-128,W,128);
-  g.fillRect(0,128,192,1024);g.fillRect(W-192,128,192,1024);
-  const sideFade=island===jungle?20:island===town?63:44;
-  const bottomFade=island===crystal?20:island===jungle?32:64;
-  const bottom=H-128;
-  for(const [x,y,u,v] of [[192,0,192+sideFade,0],[W-192,0,W-192-sideFade,0],[0,128,0,144],[0,bottom,0,bottom-bottomFade]]){
-    const fade=g.createLinearGradient(x,y,u,v);
-    fade.addColorStop(0,water);fade.addColorStop(1,water+'00');
-    g.fillStyle=fade;g.fillRect(0,0,W,H);
-  }
-  // The tavern roof extends just above the atlas cell.
   if(island===town){
+    g.drawImage(coasts,0,512,768,512,192,128,1536,1024);
+    // The tavern roof extends above the atlas cell.
     g.drawImage(coasts,193,478,371,62,578,60,742,124);
-    const sky=g.createLinearGradient(0,60,0,102);
-    sky.addColorStop(0,water);sky.addColorStop(1,water+'00');
-    g.fillStyle=sky;g.fillRect(578,60,742,42);
+    blendWater(island,g,192,60,1536,1092);
+    return;
   }
-  for(let i=0;i<750;i++){
-    const x=random(W),y=random(H);
-    if(x>230&&x<W-230&&y>136&&y<H-162)continue;
-    g.fillStyle=i%2?'#0055aa21':'#62e8ff35';
-    g.beginPath();g.ellipse(x,y,random(28)+4,random(6)+1,random(.25)-.125,0,tau);g.fill();
-  }
+  const art=island===glacier?iceArt:island===refuge?falls:island===quay?quayArt:
+    island===plunder?portArt:island===jungle?fangArt:island===volcano?craterArt:
+    island===cove?coveArt:riftArt;
+  g.drawImage(art,192,128,1536,1024);
+  blendWater(island,g,192,128,1536,1024);
 }
 function circle(x,y,r,color){
   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
@@ -1379,7 +1397,7 @@ function ocean(){
   // Extend the camera over open water along the narrow western passage.
   cx=limit(p.x-W/2,100-shipMargin,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
   c.setTransform(.8,0,0,.8,-cx*.8,-cy*.8);
-  c.fillStyle='#057dd7';c.fillRect(cx,cy,W,H);
+  c.fillStyle=seaColor;c.fillRect(cx,cy,W,H);
   for(const i of islands){
     const x=i.x-960*i.size,y=i.y-615*i.size;
     if(x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
@@ -1526,7 +1544,7 @@ function draw(){
     aboard&&closest(ship)===refuge?'Rainbow Falls ✿ · Peaceful wildlife sanctuary':
     atQuay()?(seller()?'Trade · '+seller().label+' on the house':'Merchant’s Quay · Stalls north, ship south'):
     nearQuay()?'Dock at Merchant’s Quay · E':
-    aboard&&ship.x>13000&&ship.y<2400?'Green anchor · Merchant’s Quay in the northeast':
+    aboard&&ship.x>14800&&ship.y<2400?'Green anchor · Merchant’s Quay in the northeast':
     visiting()?(canBoard()?'Press E to board your ship':'Port Plunder · Ship at the south pier ↓'):
     nearPlunder()?'Dock at Port Plunder · E':
     heldGems+delivered===5&&heldGems>0?'Dock at Port Ruby ♥ to win!':
