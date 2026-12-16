@@ -92,6 +92,15 @@ if (AudioEngine) {
       }
     }
   }
+  window.jewelChime = () => {
+    if(ctx.state!=='running')return;
+    const start=ctx.currentTime+.01;
+    [74,81,77,84,86].forEach((note,i)=>{
+      const at=start+[0,.09,.18,.31,.5][i];
+      tone(note,at,i===4?1.2:.45,.44,'sine');
+      tone(note+12,at,.28,.12,'triangle');
+    });
+  };
   function sync() {
     const playing = ctx.state === 'running';
     button.textContent = playing ? '♫ On' : '♫ Off';
