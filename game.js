@@ -54,7 +54,7 @@ const volcano={x:16800,y:4930,size:2.85,name:'Mount Cinder'};
 // Plaza coordinates match the town painting. The pier opens onto the south promenade.
 const portArt=new Image(),localsArt=new Image();
 portArt.src='plunder.png';localsArt.src='locals.png';
-const plunder={name:'Port Plunder',x:16800,y:8500,size:1.65};
+const plunder={name:'Port Plunder',x:16800,y:8500,size:1.15};
 function plaza(x,y){
   return {x:plunder.x+(x-768)*plunder.size,y:plunder.y+(y-487)*plunder.size};
 }
@@ -321,8 +321,6 @@ function stamp(n,x,y,h){
   const r=portrait[n],w=h*r[2]/r[3];
   c.drawImage(lennyArt,...r,x-w/2,y-h/2,w,h);
 }
-const cardPlayers=new Image();
-cardPlayers.src='cardplayers.png';
 const craterArt=new Image(),castArt=new Image();
 craterArt.src='caldera.png';castArt.src='revelers.png';
 let admiral,jewels=[],nextJewel,spawnOrder=[],eruption=[],dancers=[],jigTime=0;
@@ -479,10 +477,6 @@ function drawFlagship(m){
 }
 function barScene(){
   c.drawImage(barArt,0,0,W,H);
-  c.save();
-  c.fillStyle='#43160866';c.beginPath();c.ellipse(391,555,101,21,0,0,tau);c.fill();
-  c.drawImage(cardPlayers,286,430,210,140);
-  c.restore();
   drawGuests();
   sprite(0,guest,208,hero.face,Math.sin(walk)*.055,-9*Math.abs(Math.sin(walk)));
   c.save();c.textAlign='center';c.fillStyle='#24140fe8';c.beginPath();
@@ -696,7 +690,7 @@ function interact(){
     hull=10;wreck.used=true;burst(ship,'#90ffdd');tell('Salvaged planks! Hull fully repaired.');return;
   }
   if(nearPlunder()){
-    Object.assign(ship,plaza(768,1112),{angle:Math.PI/2});
+    Object.assign(ship,{x:pier.x,y:plaza(768,1002).y+150,angle:Math.PI/2});
     Object.assign(hero,pier,{island:plunder});
     landing={...pier};aboard=false;cooldown=0;venom=0;
     window.portMusic?.('plunder');
@@ -891,7 +885,7 @@ function update(dt){
     const step=dt*(aboard?510:310)/Math.max(1,mag);
     const onPier=visiting()&&p.y>plaza(768,734).y;
     p.x+=x*step;p.y+=y*step;
-    if(onPier)p.x=limit(p.x,plunder.x-70,plunder.x+70);
+    if(onPier)p.x=limit(p.x,plunder.x-42*plunder.size,plunder.x+42*plunder.size);
     if(aboard){
       ship.angle=Math.atan2(y,x);
       keepAtSea(ship,90);
@@ -1211,7 +1205,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([portArt.decode(),localsArt.decode(),cardPlayers.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
