@@ -218,10 +218,6 @@ function beginVoyage(){
   }
   nextJewel=time+30+random(60);
 }
-function revealJewel(gem){
-  jewels.push(gem);
-  window.jewelChime?.();
-}
 function updateJewels(){
   // Four world finds plus the summit drop. A fifth timed find is a fallback.
   if(time>=nextJewel&&spawnOrder.length&&remaining()>jewels.length){
@@ -229,14 +225,14 @@ function updateJewels(){
     const sites=marks.filter(m=>m.island===island&&!m.guarded);
     const site=sites[Math.floor(random(sites.length))];
     const gem={island,x:site.x+random(190)-95,y:site.y+random(190)-95};
-    inland(gem);revealJewel(gem);
+    inland(gem);jewels.push(gem);
     tell('A jewel sparkles on '+island.name+'!');until=time+6;
     nextJewel=time+410+random(100);
   }
   if(aboard||inTown())return;
   for(let k=jewels.length-1;k>=0;k--){
     const gem=jewels[k];
-    if(time<gem.landsAt||gem.island!==hero.island||dist(hero,gem)>77)continue;
+    if(gem.island!==hero.island||dist(hero,gem)>77)continue;
     jewels.splice(k,1);score+=250;burst(gem,'#41ffb3',32);
     if(remaining())heldGems++;
     tell(remaining()?'Jewel collected! '+remaining()+' left to find.':'Dock at Port Ruby ♥ to deliver your jewels!');
@@ -274,7 +270,6 @@ function drawSummit(){
     c.beginPath();c.arc(b.x,b.y,b.r,0,tau);c.strokeStyle='#ffea87';c.lineWidth=7;c.stroke();
   }
   for(const gem of jewels){
-    if(time<gem.landsAt)continue;
     circle(gem.x,gem.y,62+Math.sin(time*5)*8,'#64ffb666');
     stamp(3,gem.x,gem.y-15+Math.sin(time*4)*9,96);
   }
@@ -535,6 +530,23 @@ function drawReefs(){
   }
 }
 function canBoard(){if(inTown())return dist(hero,dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
+function dig(){
+  if(!live||paused||victory||aboard||inBar||inTown())return;
+  const m=near();
+  if(!m){tell('Stand on a red X to dig.');return}
+  if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
+  m.found=true;
+  venom=0;
+  score+=100;
+  if(remaining()&&Math.random()<.05){
+    heldGems++;
+    score+=250;
+    if(!remaining())jewels=[];
+    tell(remaining()?'Treasure and a jewel! +350':'+350 · Dock at Port Ruby ♥ to win!');
+    return;
+  }
+  tell(count()===marks.length?'All chests found! +100':cleared(hero.island)?'+100 · Island cleared! Board your ship.':'Treasure found! +100');
+}
 function interact(){
   if(!live||paused)return;
   if(victory){victory=false;resetInput();tell('Keep exploring, Captain!');return}
@@ -568,21 +580,7 @@ function interact(){
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0; tell(island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(near()){
-    const m=near();
-    if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
-    if(!m.dug){
-      m.dug=true;venom=0;burst(m,'#db9345',18);
-      tell('Chest uncovered! Press E or tap Open.');
-      return;
-    }
-    m.found=true;m.openedAt=time;burst(m,'#ffce21',45);
-    score+=100;
-    if(remaining()&&Math.random()<.05){
-      revealJewel({x:m.x,y:m.y,island:m.island,landsAt:time+1});
-      tell('+100 · A rare jewel! Walk over it to collect.');
-      return;
-    }
-    tell(count()===marks.length?'All chests found! Watch for green jewels.':cleared(hero.island)?'Island cleared! Board your ship.':'Chest opened! +100');
+    tell('Press X or tap Dig!');
   } else if(canBoard()){
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
@@ -593,7 +591,7 @@ function damage(e,amount) {
   if(e.life<=0)score+=e.boss?500:e.snake?40:25;
   burst(e,e.life<=0?'#fff9dc':'#ffae40');
   if(e.admiral&&e.life<=0){
-    eruption=[];revealJewel({x:e.x,y:e.y,island:volcano});
+    eruption=[];jewels.push({x:e.x,y:e.y,island:volcano});
     burst(e,'#50ffbb',60);tell('Admiral Ash fell! Walk over his jewel.');
   }else if(e.boss&&e.life<=0){tell('The crown is yours! Dig at the center.');burst(e,'#ffcf32',48)}
   if(e.life>0&&!e.boss){
@@ -826,31 +824,6 @@ function circle(x,y,r,color){
   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
 }
 const crops=[[90,4,501,600],[704,110,488,492],[146,631,340,622],[689,710,497,455]];
-function drawChest(m){
-  if(!m.found){sprite(3,m,84);return}
-  // Swing the lid back and expose the gold lining.
-  const t=Math.min(1,(time-m.openedAt)/.32);
-  c.save();c.translate(m.x,m.y);
-  c.lineWidth=5;c.strokeStyle='#401812';c.lineJoin='round';
-  function panel(x,y,w,h,color){
-    c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,6);c.fill();c.stroke();
-  }
-  c.translate(0,-12);c.scale(1,.95+.25*t);
-  panel(-41,-28-15*t,82,37,'#ffbf29');
-  panel(-33,-22-15*t,66,26,'#87362a');
-  c.restore();
-  c.save();c.translate(m.x,m.y);
-  panel(-44,-8,88,48,'#ab491c');
-  panel(-44,-12,88,24,'#ffbd24');
-  panel(-36,-9,72,15,'#491621');
-  for(let j=-3;j<=3;j++){
-    const y=-2-t*(14-4*Math.abs(j));
-    circle(j*10,y,8,'#ce730d');circle(j*10,y-2,6,'#ffdc32');circle(j*10-2,y-4,2,'#fff9a9');
-  }
-  for(const x of [-38,26])panel(x,10,12,29,'#ffbf29');
-  panel(-10,9,20,20,'#ffe154');circle(0,18,4,'#401812');
-  c.restore();
-}
 function sprite(id,p,h,flip=1,angle=0,bob=0){
   const crop=crops[id],w=h*crop[2]/crop[3];
   c.save();c.translate(p.x,p.y);
@@ -935,7 +908,7 @@ function draw(){
   ocean();
   for(const m of marks){
     if(m.guarded&&boss.life>0)continue;
-    if(m.dug)continue;
+    if(m.found){sprite(3,m,84);continue}
     c.save();c.translate(m.x,m.y);c.rotate(-.18);c.lineCap='round';
     c.beginPath();c.moveTo(-26,-20);c.lineTo(26,20);c.moveTo(26,-20);c.lineTo(-26,20);
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
@@ -970,19 +943,6 @@ function draw(){
     c.globalAlpha=1;
     if(swing>time)swordArc();
   }
-  // Keep the chest visible even when standing directly on the dig site.
-  for(const m of marks){
-    if(!m.dug)continue;
-    const lift=aboard?0:Math.max(0,1-dist(hero,m)/90);
-    c.save();c.translate(0,58*lift);drawChest(m);c.restore();
-  }
-  // Keep the prize visible above the pirate until it lands.
-  for(const gem of jewels){
-    if(time<gem.landsAt){
-      const rise=Math.sin(Math.PI*(gem.landsAt-time));
-      stamp(3,gem.x,gem.y-15-150*rise,60+42*rise);
-    }
-  }
   for(const b of volley){
     circle(b.x,b.y,27,'#ff542b');circle(b.x,b.y,21,'#ffc028');circle(b.x,b.y,15,'#341413');
   }
@@ -1006,7 +966,7 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':time<until?flash:
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
     heldGems+delivered===5&&heldGems>0?'Dock at Port Ruby ♥ to win!':
@@ -1015,12 +975,12 @@ function draw(){
     jewels.length&&aboard?'Green jewel at '+jewels[0].island.name+' · Walk over it!':
     aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'♥ Port Ruby on the map · Look for shipwrecks':
     aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
-    near()?.dug?'Press E or tap Open!':near()?'Dig here!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
+    near()?'Press X or tap Dig!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
   function show(id,value){if($(id).textContent!==value)$(id).textContent=value}
   show('hint',hint);show('hearts',aboard?'Hull '+Math.ceil(hull)+'/10':(venom?'☠ ':'')+'♥'.repeat(hp)+'♡'.repeat(5-hp));show('loot','Loot '+count()+'/'+marks.length);
   show('points','Score '+score);
   show('gems',delivered===5?'◆ 5/5 delivered':'◆ '+heldGems+' held · '+delivered+' delivered · '+remaining()+' left to find');
-  show('action',label+' · E');show('attack',(aboard?'Fire':'Sword')+' · Space');
+  show('action',label+(label==='Dig'?' · X':' · E'));show('attack',(aboard?'Fire':'Sword')+' · Space');
 }
 function resetInput(){keys.clear();dx=dy=0;stick.firstElementChild.style.transform=''}
 function pause(){
@@ -1028,7 +988,10 @@ function pause(){
   paused=!paused;resetInput();$('pause').textContent=paused?'Resume':'Pause';draw();
 }
 $('pause').onclick=pause;
-$('action').onclick=interact;
+$('action').onclick=()=>{
+  if(!victory&&!aboard&&!inBar&&!inTown()&&(near()||!canBoard()))dig();
+  else interact();
+};
 $('attack').onpointerdown=e=>{
   $('attack').setPointerCapture(e.pointerId);keys.add('hold');attack();
 };
@@ -1036,13 +999,14 @@ $('attack').onlostpointercapture=()=>keys.delete('hold');
 $('attack').onclick=e=>{if(!e.detail)attack()};
 window.addEventListener('keydown',e=>{
   if(e.target===$('track')&&e.code.startsWith('Arrow'))return;
-  if(!live||!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','Escape'].includes(e.code))return;
+  if(!live||!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyX','Escape'].includes(e.code))return;
   e.preventDefault();
   if(e.repeat)return;
   if(e.code==='Escape'){pause();return}
   if(paused)return;
   keys.add(e.code);
   if(e.code==='KeyE')interact();
+  if(e.code==='KeyX')dig();
   if(e.code==='Space')attack();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
