@@ -29,7 +29,8 @@ const random = n => Math.random()*n;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const limit = (x,a,b) => Math.max(a,Math.min(b,x));
 const shipScale=1.5, shipMargin=142*shipScale;
-const homeBerth={...local(cove,-24,263),angle:Math.PI/2};
+const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
+const homeBerth={...local(tiny,378,402),angle:Math.PI/2};
 const ship = {...homeBerth}, hero = {x:0,y:0,face:1};
 let aboard=true, live=false, paused=false, hp=5, time=0, cooldown=0, safe=0;
 let dx=0,dy=0,walk=0,swing=0,flash='',until=0;
@@ -46,7 +47,6 @@ const contours=[
  [[42,490],[151,411],[211,393],[243,349],[142,342],[252,290],[307,243],[281,211],[169,198],[78,218],[169,168],[360,114],[388,82],[331,77],[468,47],[541,26],[579,48],[728,34],[636,101],[580,127],[474,188],[586,180],[721,188],[613,236],[474,275],[438,310],[505,339],[400,356],[310,391],[195,439]],
  [[464,402],[573,345],[643,334],[656,380],[594,414],[500,449],[514,424]]
 ];
-const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
 const volcano={x:16800,y:4930,size:2.85,name:'Mount Cinder'};
 // Plaza coordinates match the town painting. The pier opens onto the south promenade.
 const portArt=new Image(),localsArt=new Image();
@@ -981,7 +981,7 @@ function hitHull(damage,message){
   burst(ship,'#ff8543',25);tell(message);
   if(!hull){
     Object.assign(ship,homeBerth);hull=10;shield=time+5;
-    shots=[];tell('Ship repaired at Skull Cove. Loot saved!');
+    shots=[];tell('Ship repaired at Palm Key. Loot saved!');
   }
 }
 function current(dt){
@@ -1143,7 +1143,7 @@ function interact(){
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0;
     if(exploring())window.locationMusic?.(island===refuge?'falls':'snow');
-    tell(island===refuge?'Find the music stone in the middle of Rainbow Falls!':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    tell(island===tiny?'Welcome to Palm Key! Press E to board.':island===refuge?'Find the music stone in the middle of Rainbow Falls!':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(atStone()&&!celebrating()){
     danceStart=time;
     tell('The animals are coming! Stay for the fireworks!');
@@ -1490,8 +1490,18 @@ function paintMap(island){
   const g=map.getContext('2d');
   if(island===tiny){
     // Palm Key still shares the original atlas with Port Ruby.
-    g.drawImage(coasts,436,277,243,190,1064,682,486,380);
-    blendWater(island,g,1064,682,486,380);
+    g.drawImage(coasts,409,286,274,183,1010,700,548,366);
+    blendWater(island,g,1010,700,548,366);
+    // The bright shallows extend past the crop. Feather them back to
+    // open water without fading the palms or the western tip of the beach.
+    g.save();
+    g.globalCompositeOperation='destination-in';
+    for(const [x,y,u,v] of [[1010,0,1110,0],[1075,772,1150,860],[0,700,0,716],[1558,0,1518,0],[0,1066,0,1038]]){
+      const fade=g.createLinearGradient(x,y,u,v);
+      fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
+      g.fillStyle=fade;g.fillRect(0,0,W,H);
+    }
+    g.restore();
     return;
   }
   if(island===town){
@@ -1722,6 +1732,7 @@ function draw(){
     aboard&&inGraveyard(ship)?'Shipwreck Sound · Steer around wrecks · Green + repairs':
     aboard&&ship.x<4000&&ship.y>10200?(radius(ship,crystal)<=1.28?'Crystal Rift · Press E to land':'Crystal Rift · Sail toward the purple island'):
     aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'Purple anchor · Port Plunder in the southeast':
+    aboard&&closest(ship)===tiny&&radius(ship,tiny)<=1.28?'Palm Key · Press E to land':
     aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
     near()?'Press X or tap Dig!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
   function show(id,value){if($(id).textContent!==value)$(id).textContent=value}
@@ -1784,6 +1795,6 @@ Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
   document.querySelector('main').hidden=true;$('voyage').hidden=false;
-  live=true;hunt();tell("Walk over green jewels. Deliver 5 at Port Ruby ♥!");window.startMusic?.();requestAnimationFrame(frame);
+  live=true;hunt();tell("Palm Key · Sail southeast to Skull Cove for treasure!");window.startMusic?.();requestAnimationFrame(frame);
 };
 })();
