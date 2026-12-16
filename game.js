@@ -178,10 +178,29 @@ function trade(stall){
   }
   burst(stall,'#ffdb4b',12);
 }
-islands.push(tiny,volcano,plunder,quay);
+const refuge={name:'Rainbow Falls',x:14950,y:1320,size:1};
+const falls=new Image(),fauna=new Image(),relicArt=new Image();
+falls.src='falls.png';fauna.src='fauna.png';relicArt.src='relics.png';
+const exploring=()=>!aboard&&hero.island===refuge;
+const species=['Scarlet macaw','Toucan','Sloth','Llama','Capybara','Flamingo'];
+const seen=new Set(),collected=new Set();
+const residents=[
+  [0,0,-50,115,433,.63],[1,-395,-162,121],[2,355,-192,166],
+  [3,-294,96,150,135,.52],[4,20,188,108,99,.7],[5,176,-39,120],
+  [3,393,166,121,85,.59],[2,-480,9,119],[5,267,-8,96],
+  [1,510,-97,98],[4,-238,255,79,68,.48],[0,110,-270,79,319,.49]
+].map(([id,x,y,h,range=0,speed=0],j)=>({id,x,y,h,range,speed,j}));
+function animalPosition(a){
+  const phase=time*a.speed+a.j;
+  return {x:refuge.x+a.x+a.range*Math.sin(phase),
+    y:refuge.y+a.y+(a.id===0?78*Math.cos(phase*2):0)};
+}
+
+islands.push(tiny,volcano,plunder,quay,refuge);
 contours.push([[8,255],[80,105],[235,36],[385,15],[574,35],[681,93],[753,236],[734,342],[639,432],[410,488],[252,478],[103,433],[20,350]]);
 contours.push([[16,90],[62,38],[375,10],[716,23],[754,130],[752,355],[729,418],[416,418],[416,501],[352,501],[352,418],[31,418],[10,342]]);
 contours.push([[7,175],[52,60],[80,10],[193,46],[623,41],[657,132],[721,155],[762,238],[752,391],[653,412],[410,415],[406,488],[341,488],[345,414],[78,426],[8,357]]);
+contours.push([[8,206],[52,98],[162,39],[354,7],[554,29],[707,91],[757,157],[753,353],[695,393],[564,456],[388,490],[220,465],[62,395],[12,350]]);
 function local(i,x,y){return {x:i.x+(x-384)*2*i.size,y:i.y+(y-243.5)*2*i.size}}
 for(const [j,i] of islands.entries()){
   const points=contours[j].map(([x,y])=>local(i,x,y));
@@ -251,6 +270,136 @@ function inland(p){
   }
 }
 
+// Each relic sits away from the dig sites and has its own island effect.
+const relics=[
+  [0,194,195,'Corsair skull','☠','#a7ffcc'],
+  [1,384,363,'Phoenix feather','✦','#ff7421'],
+  [2,380,182,'Winter star','❄','#efffff'],
+  [3,465,201,'Blossom charm','❀','#ff91be'],
+  [4,361,382,'Sun scarab','☀','#ffcf36'],
+  [5,379,337,'Jade guardian','✧','#aaff63'],
+  [7,429,273,'Thunder quartz','♦','#eeaaff'],
+  [8,559,391,'Pearl conch','○','#9bffff']
+].map(([id,x,y,name,glyph,color],k)=>{
+  const island=islands[id],r={...local(island,x,y),island,name,glyph,color,k};
+  inland(r);return r;
+});
+function discover(){
+  if(aboard)return;
+  if(exploring()){
+    for(const a of residents){
+      if(seen.has(a.id)||dist(hero,animalPosition(a))>138)continue;
+      seen.add(a.id);score+=25;
+      burst(animalPosition(a),'#ffef7b',12);
+      if(seen.size===species.length){
+        score+=200;tell('All six species spotted! +200 bonus');
+      }else tell(species[a.id]+' spotted! '+seen.size+'/6 · +25');
+    }
+    return;
+  }
+  for(const r of relics){
+    if(hero.island!==r.island||collected.has(r)||dist(hero,r)>93)continue;
+    collected.add(r);score+=150;burst(r,r.color,30);
+    if(collected.size===relics.length){
+      score+=500;tell('All eight relics! +500 bonus');
+    }else tell(r.name+' · '+collected.size+'/8 relics · +150');
+  }
+}
+// Landmark animations stay active after their relic has been found.
+function landmark(k,island){
+  const t=time;
+  c.save();c.translate(island.x,island.y);c.scale(island.size,island.size);
+  c.translate(-768,-487);
+  if(k===0){
+    // The skull cave opens its eyes.
+    const glow=Math.max(0,Math.sin(t*1.2));
+    for(const x of [848,923]){
+      c.globalAlpha=glow*.45;circle(x,207,20,'#50ffcf');
+      c.globalAlpha=glow;circle(x,207,9,'#caffff');
+    }
+  }else if(k===1){
+    for(let n=0;n<36;n++){
+      const f=(n/36+t*.57)%1;
+      c.globalAlpha=1-f;
+      circle(790+(n%11-5)*f*44,165-420*f*(1-f),4+n%6,n%2?'#ff5c12':'#ffeb5c');
+    }
+  }else if(k===2||k===3){
+    // Snow over the ice palace, petals sweeping across the shrine.
+    for(let n=0;n<72;n++){
+      const f=(n/72+t*(.09+.02*(n%3)))%1;
+      c.globalAlpha=Math.sin(f*Math.PI);
+      c.fillStyle=k===2?'#fff':'#ffb1d4';
+      c.beginPath();c.ellipse(768+595*Math.sin(n*8)+74*Math.cos(n+t),80+804*f,k===2?5:10,5,t+n,0,tau);c.fill();
+    }
+  }else if(k===4){
+    // A moving sand spiral beneath the pyramid.
+    for(let n=0;n<62;n++){
+      const f=(t*.58+n/62)%1;
+      circle(432+221*Math.sin(t*.43)+Math.cos(11*f+t*6)*(9+f*48),748-151*f,4,'#fff0b5ac');
+    }
+  }else if(k===5){
+    for(let n=0;n<44;n++){
+      const x=766+528*Math.sin(n*6.7)+21*Math.cos(t+n),y=490+272*Math.cos(n*8)+14*Math.sin(t+n);
+      c.globalAlpha=.5+.5*Math.cos(t*2+n);circle(x,y,8,'#faff4055');circle(x,y,3,'#fbff71');
+    }
+  }else if(k===6){
+    const pulse=Math.max(0,Math.cos(t*2))**10;
+    c.globalAlpha=pulse;c.strokeStyle='#f6d4ff';c.lineWidth=4;
+    c.beginPath();c.moveTo(487,630);
+    for(let n=1;n<=14;n++)c.lineTo(487+n*38,630-n*22+29*Math.sin(t*45+n*5));
+    c.stroke();
+  }else{
+    for(let n=0;n<8;n++){
+      const f=(t*.3+n/8)%1;
+      c.globalAlpha=1-f;c.strokeStyle='#e0ffff';c.lineWidth=3;
+      c.beginPath();c.arc(1040+53*Math.sin(n*3),892-f*106,5+10*f,0,tau);c.stroke();
+    }
+  }
+  c.restore();
+}
+function drawDiscoveries(){
+  c.save();c.textAlign='center';
+  for(const r of relics){
+    if(Math.abs(r.x-cx-W/2)>1350||Math.abs(r.y-cy-H/2)>1020)continue;
+    landmark(r.k,r.island);
+    c.font='bold 29px Georgia';c.fillStyle=r.color;
+    for(let n=0;n<24;n++){
+      const f=(time*.26+n/24)%1,a=n*2.4;
+      let x=236*Math.sin(a),y=185-370*f;
+      if(r.k===2||r.k===3){y=-y;x+=50*Math.sin(time+a)}
+      if(r.k===4||r.k===6){x=154*Math.cos(a+time*.4);y=80*Math.sin(a+time*.4)}
+      if(r.k===0||r.k===5){x+=38*Math.cos(time*2+n);y+=36*Math.sin(time+n)}
+      c.globalAlpha=.85*Math.sin(Math.PI*f)**2;
+      c.fillText(r.glyph,r.x+x,r.y+y);
+    }
+    c.globalAlpha=1;
+    if(collected.has(r))continue;
+    const y=r.y-22+9*Math.sin(time*3);
+    circle(r.x,r.y,55,'#ffe45766');
+    circle(r.x,r.y,43,'#63341177');
+    const w=relicArt.width/4,h=relicArt.height/2;
+    c.drawImage(relicArt,r.k%4*w,Math.floor(r.k/4)*h,w,h,r.x-48,y-48,96,96);
+  }
+  c.restore();
+  if(Math.abs(refuge.x-cx-W/2)>1800||Math.abs(refuge.y-cy-H/2)>1250)return;
+  for(let n=0;n<28;n++){
+    const f=(time*1.4+n/28)%1;
+    circle(refuge.x+31*Math.sin(n*7),refuge.y-378+145*f,3,'#edffff99');
+  }
+  for(const a of residents){
+    const {x,y}=animalPosition(a),t=time+a.j;
+    c.save();c.translate(x,y);
+    const size=a.h;
+    if(a.id>=3){
+      c.fillStyle='#26450f55';c.beginPath();c.ellipse(0,size*.4,size*.32,9,0,0,tau);c.fill();
+    }
+    c.scale((a.range?Math.cos(time*a.speed+a.j):a.x<0?1:-1)>0?1:-1,1);
+    c.rotate(a.id===2?.13*Math.sin(t):.05*Math.cos(t*4));
+    c.translate(0,a.id===0?12*Math.sin(t*6):a.range?-7*Math.abs(Math.sin(t*5)):0);
+    c.drawImage(fauna,a.id%3*512,Math.floor(a.id/3)*512,512,512,-size/2,-size/2,size,size);
+    c.restore();
+  }
+}
 const digSites=[
  [[187,283],[322,146],[253,381]],[[265,319],[389,217],[509,366]],
  [[207,166],[390,375],[526,176]],[[191,386],[378,256],[554,138]],
@@ -372,7 +521,7 @@ function beginVoyage(){
   jewels=[];eruption=[];
   admiral={island:volcano,x:volcano.x,y:volcano.y,boss:true,admiral:true,life:32,ready:0,angle:0};
   enemies.push(admiral);
-  spawnOrder=islands.filter(i=>i!==quay&&i!==plunder&&i!==town&&i!==tiny&&i!==volcano);
+  spawnOrder=islands.filter(i=>i!==refuge&&i!==quay&&i!==plunder&&i!==town&&i!==tiny&&i!==volcano);
   for(let k=spawnOrder.length-1;k>0;k--){
     const j=Math.floor(random(k+1));
     [spawnOrder[k],spawnOrder[j]]=[spawnOrder[j],spawnOrder[k]];
@@ -591,6 +740,7 @@ function victoryScene(){
   c.restore();
 }
 function hunt(){
+  collected.clear();seen.clear();
   digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];
@@ -743,7 +893,7 @@ function drawReefs(){
 }
 function canBoard(){if(inTown())return dist(hero,atQuay()?gangway:visiting()?pier:dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
 function dig(){
-  if(!live||paused||victory||aboard||inBar||inTown())return;
+  if(!live||paused||victory||aboard||inBar||inTown()||exploring())return;
   const m=near();
   if(m)hero.face=Math.sign(m.x-hero.x)||hero.face||1;
   if(!m?.dug){digStart=time;swing=0;}
@@ -823,7 +973,9 @@ function interact(){
     if(radius(ship,island)>1.28){tell('Sail closer to the beach!');return}
     Object.assign(hero,offset(ship,island,-74),{island}); inland(hero);
     landing={x:hero.x,y:hero.y};
-    aboard=false; safe=time+2; cooldown=0; tell(island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    aboard=false; safe=time+2; cooldown=0; tell(island===refuge?'Rainbow Falls · Walk close to spot six species!':island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+  } else if(exploring()&&!canBoard()){
+    tell(seen.size===6?'All six spotted! Follow blue to the ship.':'Look for a '+species.find((_,i)=>!seen.has(i))+'!');
   } else if(near()){
     tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
@@ -845,7 +997,7 @@ function damage(e,amount) {
   }
 }
 function attack(target){
-  if(inTown()||!live||paused||cooldown>time)return;
+  if(inTown()||exploring()||!live||paused||cooldown>time)return;
   cooldown=time+(aboard?.46:.34);
   if(aboard){
     const aim=target||predators.filter(e=>e.life>0&&dist(e,ship)<1150).sort((a,b)=>dist(a,ship)-dist(b,ship))[0]||enemies.filter(e=>!e.boss&&e.life>0&&dist(e,ship)<1450).sort((a,b)=>dist(a,ship)-dist(b,ship))[0];
@@ -1017,7 +1169,7 @@ function update(dt){
   }
   shots=shots.filter(b=>b.life>0);
   enemies=enemies.filter(e=>e.life>0);
-  current(dt);seaBattle(dt);updateJewels();
+  current(dt);seaBattle(dt);updateJewels();discover();
   if(venom&&time>=venom){venom=0;if(!aboard)hurt(1,'Venom!');}
   for(const e of enemies){
     if(e.admiral){summit(dt);continue}
@@ -1046,6 +1198,7 @@ function paintMap(island,id){
   const cell=sheet===regions?id-1:[0,5,6,7].indexOf(id);
   const trim=sheet===coasts&&cell<2?28:0;
   g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
+  if(island===refuge){g.drawImage(falls,192,128,1536,1024);return}
   if(island===quay){g.drawImage(quayArt,192,128,1536,1024);return}
   if(island===plunder){
     // The lighthouse and pier reach the very edge of this painting.
@@ -1151,6 +1304,9 @@ function chart(){
   c.beginPath();c.roundRect(1582,22,314,222,22);c.fill();c.stroke();
   for(const island of islands){
     const x=1599+island.x*282/worldW,y=32+island.y*164/worldH;
+    if(island===refuge){
+      circle(x,y,16,'#38bc68');c.font='bold 27px Georgia';c.fillStyle='#fff';c.fillText('✿',x-12,y+9);continue;
+    }
     if(island===plunder||island===quay){
       circle(x,y,18,island===quay?'#00866a':'#9138ca');c.fillStyle='#fff';c.font='bold 25px Georgia';c.fillText('⚓',x-13,y+8);continue;
     }
@@ -1180,7 +1336,7 @@ function chart(){
   const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
   circle(x,y,12,'white');circle(x,y,8,'#da2438');
   c.textAlign='center';c.fillStyle='#fff3d1';c.font='bold 29px Georgia';
-  c.fillText(radius(p,i)>1.65?regionName(p):i===town||i===quay||i===plunder||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
+  c.fillText(radius(p,i)>1.65?regionName(p):i===refuge||i===town||i===quay||i===plunder||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
   c.textAlign='left';
 }
 function draw(){
@@ -1194,7 +1350,7 @@ function draw(){
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
-  drawQuay();drawPlunder();drawSummit();drawThreats();vessel();
+  drawDiscoveries();drawQuay();drawPlunder();drawSummit();drawThreats();vessel();
   if(atQuay())marker(gangway,'⚓','#00866a');
   else if(visiting())marker(pier,'⚓','#9138ca');
   else if(inTown()){
@@ -1233,7 +1389,7 @@ function draw(){
     circle(b.x,b.y,19,'#ffce58');circle(b.x,b.y,15,b.gold?'#ffa600':'#1d2130');circle(b.x-5,b.y-5,5,'#a5b4be');
   }
   for(const s of sparks)circle(s.x,s.y,s.life*15,s.color);
-  if(!aboard&&(hero.island===jungle||hero.island===volcano)&&dist(hero,ship)>720){
+  if(!aboard&&(exploring()||hero.island===jungle||hero.island===volcano)&&dist(hero,ship)>720){
     const a=Math.atan2(landing.y-hero.y,landing.x-hero.x);
     c.save();c.translate(hero.x+158*Math.cos(a),hero.y+158*Math.sin(a));c.rotate(a);
     c.beginPath();c.moveTo(23,0);c.lineTo(-13,-16);c.lineTo(-7,0);c.lineTo(-13,16);c.closePath();
@@ -1248,10 +1404,13 @@ function draw(){
     c.fillStyle='#03263dbb';c.fillRect(0,0,W,H);c.fillStyle='#ffe283';
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
-  $('attack').hidden=inTown();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()?'Trade':inTown()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  $('attack').hidden=inTown()||exploring();
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()?'Trade':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
+    exploring()?'Rainbow Falls · '+seen.size+'/6 species · '+(canBoard()?'E to board':'E for a clue'):
+    aboard&&closest(ship)===refuge?'Rainbow Falls ✿ · Peaceful wildlife sanctuary':
+    !aboard&&relics.some(r=>r.island===hero.island&&!collected.has(r))&&!near()?'Walk over the glowing relic · '+collected.size+'/8 found':
     atQuay()?(seller()?'Trade · '+seller().label+' on the house':'Merchant’s Quay · Stalls north, ship south'):
     nearQuay()?'Dock at Merchant’s Quay · E':
     aboard&&ship.x>13000&&ship.y<2400?'Green anchor · Merchant’s Quay in the northeast':
@@ -1277,7 +1436,7 @@ function pause(){
 }
 $('pause').onclick=pause;
 $('action').onclick=()=>{
-  if(!victory&&!aboard&&!inBar&&!inTown()&&(near()||!canBoard()))dig();
+  if(!victory&&!aboard&&!inBar&&!inTown()&&!exploring()&&(near()||!canBoard()))dig();
   else interact();
 };
 $('attack').onpointerdown=e=>{
@@ -1319,7 +1478,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
