@@ -3,25 +3,24 @@
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
 const W = 1920, H = 1280, tau = Math.PI*2;
-const sea = new Image(), crew = new Image();
-sea.src='island.png'; crew.src='crew.png';
-const regions=new Image(), wildlife=new Image();
-regions.src='regions.png'; wildlife.src='wildlife.png';
-const beasts=new Image(),forest=new Image(),galleon=new Image();
-beasts.src='beasts.png';forest.src='forest.png';galleon.src='galleon.png';
-const portArt=new Image(),reefs=new Image(),barArt=new Image();
-portArt.src='harbor.png';reefs.src='reefs.png';barArt.src='tavern.png';
-const worldW=10800,worldH=6900;
+const crew=new Image(), regions=new Image(), wildlife=new Image(), coasts=new Image(), depths=new Image();
+crew.src='crew.png'; regions.src='terrain.png'; wildlife.src='wildlife.png';
+coasts.src='coasts.png'; depths.src='depths.png';
+const beasts=new Image(),galleon=new Image();
+beasts.src='beasts.png';galleon.src='galleon.png';
+const reefs=new Image(),barArt=new Image();
+reefs.src='reefs.png';barArt.src='inn.png';
+const worldW=19300,worldH=10350;
 const islands=[
   [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],[5370,730,'Frost Keep'],
-  [1010,3060,'Blossom Bay'],[5340,3070,'Sunstone Sands'],[8410,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby']
+  [1010,3060,'Blossom Bay'],[5340,3070,'Sunstone Sands'],[8410,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[12400,2250,'Crystal Rift',1.42]
 ].map(([x,y,name,size=1])=>({x,y,name,size}));
 const jungle=islands[5], town=islands[6];
 let inBar=false;
-const doorway={x:town.x,y:town.y-100};
+const doorway={x:town.x,y:town.y-185};
 const inTown=()=>!aboard&&hero.island===town;
 const atBar=()=>inTown()&&dist(hero,doorway)<118;
-const dock={x:town.x,y:town.y+318};
+const dock={x:town.x,y:town.y+355};
 const nearPort=()=>aboard&&radius(ship,town)<1.29;
 let hull=10, shield=0, venom=0, boss, predators=[], landing=null;
 let cx=0,cy=0;
@@ -35,36 +34,363 @@ let dx=0,dy=0,walk=0,swing=0,flash='',until=0;
 let enemies=[], marks=[], shots=[], sparks=[];
 const near = () => marks.find(m=>!m.found && dist(hero,m)<105);
 const count = () => marks.filter(m=>m.found).length;
-const cleared = island=>!marks.some(m=>m.island===island&&!m.found);
+const cleared = island=>island===volcano?admiral.life<=0:!marks.some(m=>m.island===island&&!m.found);
 const tell = msg => { flash=msg; until=time+2; };
 
-// Separate contours keep the ship offshore and feet on the sand.
-function radius(p,i) {return Math.hypot((p.x-i.x)/680,(p.y-i.y)/431)/i.size}
-function closest(p){
-  return islands.reduce((a,b)=>radius(p,a)<radius(p,b)?a:b);
+const contours=[
+ [[82,295],[107,202],[210,120],[393,37],[550,80],[640,147],[650,179],[559,137],[411,151],[312,197],[250,257],[288,347],[376,394],[312,412],[331,445],[154,390]],
+  [[17,420],[93,282],[164,271],[236,218],[235,177],[310,120],[354,57],[414,61],[514,194],[564,193],[566,250],[665,301],[742,433],[609,414],[515,430],[391,491],[169,423],[72,449],[91,414]],
+  [[46,125],[181,94],[264,165],[335,156],[273,89],[387,21],[494,86],[450,155],[484,168],[579,121],[724,108],[643,165],[655,205],[507,207],[475,245],[640,308],[710,401],[596,404],[483,299],[425,309],[453,384],[391,481],[283,399],[347,319],[304,288],[205,382],[167,334],[47,379],[135,270],[196,279],[269,235],[214,185],[156,215],[151,165],[97,185]],
+  [[31,482],[156,373],[91,351],[148,244],[274,233],[207,164],[293,124],[466,164],[509,79],[735,20],[669,114],[570,136],[610,184],[520,257],[415,266],[423,312],[360,332],[288,317],[248,355],[296,401],[230,440],[175,433]],
+  [[36,139],[121,67],[203,20],[397,38],[320,162],[309,266],[343,299],[736,289],[625,425],[382,470],[279,416],[61,443],[92,299]],
+
+ [[19,234],[150,227],[60,106],[56,79],[276,161],[285,78],[331,101],[391,12],[451,106],[501,75],[477,175],[706,100],[637,219],[749,224],[664,295],[548,318],[669,427],[408,370],[310,473],[346,374],[67,401],[189,311]],
+ [[95,83],[660,83],[674,287],[420,302],[420,465],[354,465],[354,300],[95,296]],
+ [[95,473],[267,302],[134,311],[290,175],[129,180],[394,46],[664,9],[535,135],[705,131],[484,255],[533,287]],
+ [[464,402],[573,345],[643,334],[656,380],[594,414],[500,449],[514,424]]
+];
+const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
+const volcano={x:16800,y:4930,size:2.85,name:'Mount Cinder'};
+islands.push(tiny,volcano);
+contours.push([[8,255],[80,105],[235,36],[385,15],[574,35],[681,93],[753,236],[734,342],[639,432],[410,488],[252,478],[103,433],[20,350]]);
+function local(i,x,y){return {x:i.x+(x-384)*2*i.size,y:i.y+(y-243.5)*2*i.size}}
+for(const [j,i] of islands.entries()){
+  const points=contours[j].map(([x,y])=>local(i,x,y));
+  i.edges=points.map((a,k)=>{
+    const b=points[(k+1)%points.length],u=b.x-a.x,v=b.y-a.y;
+    return {a,b,u,v,len:Math.hypot(u,v)};
+  });
 }
-function shore(p,level,i){
-  const r=radius(p,i)||1;
-  return {x:i.x+(p.x-i.x)*level/r,y:i.y+(p.y-i.y)*level/r};
+// Coastlines use local coordinates from the 768 x 512 atlas cells.
+// A signed distance lets ships follow bays while walkers stay inside the beach.
+function coast(p,i){
+  let inside=false, best=Infinity, x=0,y=0, nx=0,ny=0;
+  for(const edge of i.edges){
+    const {a,b,u,v,len}=edge;
+    if((a.y>p.y)!==(b.y>p.y) && p.x<a.x+(p.y-a.y)*u/v)inside=!inside;
+    const t=limit(((p.x-a.x)*u+(p.y-a.y)*v)/(len*len),0,1);
+    const qx=a.x+t*u,qy=a.y+t*v,d=(qx-p.x)**2+(qy-p.y)**2;
+    if(d<best){best=d;x=qx;y=qy;nx=v/len;ny=-u/len}
+  }
+  const gap=Math.sqrt(best)*(inside?-1:1);
+  if(best>.0001){nx=(p.x-x)/gap;ny=(p.y-y)/gap}
+  return {x,y,nx,ny,gap};
+}
+function offset(p,i,margin){
+  const hit=coast(p,i);
+  return {x:hit.x+margin*hit.nx,y:hit.y+margin*hit.ny};
+}
+function keepAtSea(p,pad){
+  for(const i of islands){
+    if(Math.abs(p.x-i.x)>800*i.size+pad||Math.abs(p.y-i.y)>550*i.size+pad)continue;
+    for(let j=0;j<3;j++){
+      const hit=coast(p,i);
+      if(hit.gap>=pad-.01)break;
+      p.x=hit.x+hit.nx*pad;p.y=hit.y+hit.ny*pad;
+    }
+  }
+}
+function radius(p,i){
+  const rough=Math.hypot((p.x-i.x)/680,(p.y-i.y)/431)/i.size;
+  if(rough>2.1)return rough;
+  return 1+coast(p,i).gap/650;
+}
+function closest(p){
+  let nearest=null, best=Infinity;
+  for(const i of islands){
+    const d=dist(p,i);
+    if(d-935*i.size>best)continue;
+    const gap=d>2100*i.size?d-650*i.size:coast(p,i).gap;
+    if(gap<best){nearest=i;best=gap}
+  }
+  return nearest;
 }
 function inland(p){
   const i=p.island;
   if(i===town){
-    p.y=limit(p.y,town.y-110,town.y+335);
-    const width=p.y<town.y+70?265:373;
+    p.y=limit(p.y,town.y-202,town.y+380);
+    const width=p.y>town.y+72?44:p.y<town.y-90?188:240;
     p.x=limit(p.x,town.x-width,town.x+width);
     return;
   }
-  if(radius(p,i)>.85) Object.assign(p,shore(p,.85,i));
-  if(i!==jungle)p.y=Math.max(p.y,i.y-(Math.abs(p.x-i.x)<235?189:220));
+  for(let j=0;j<3;j++){
+    const hit=coast(p,i);
+    if(hit.gap<=-32)break;
+    p.x=hit.x-34*hit.nx;p.y=hit.y-34*hit.ny;
+  }
+}
+
+const digSites=[
+ [[187,283],[322,146],[253,381]],[[265,319],[389,217],[509,366]],
+ [[207,166],[390,375],[526,176]],[[191,386],[378,256],[554,138]],
+ [[203,147],[213,346],[531,366]],null,null,[[489,90],[379,201],[278,325]]
+];
+// Weather runs on game time, so pausing freezes both the sky and the sea.
+const clouds=Array.from({length:11},()=>({
+  x:random(2600)-340,y:random(H),scale:.48+random(.9),speed:22+random(36)
+}));
+const rain=Array.from({length:540},()=>({x:random(W+400),y:random(H+80),speed:800+random(540)}));
+const sky={amount:0,target:0,next:17+random(12),light:0,thunder:35};
+function updateSky(dt){
+  if(time>=sky.next){
+    sky.target=sky.target===0?1:sky.target===1?(Math.random()<.5?.38:0):0;
+    sky.next=time+16+random(24);
+  }
+  sky.amount+=limit(sky.target-sky.amount,-dt*.135,dt*.135);
+  sky.light=Math.max(0,sky.light-dt*.75);
+  if(sky.amount>.84&&time>sky.thunder){
+    sky.light=.19;sky.thunder=time+6+random(9);
+  }
+  for(const cloud of clouds){
+    cloud.x+=dt*cloud.speed*(1+sky.amount*2);
+    if(cloud.x>W+350){cloud.x=-350;cloud.y=random(H)}
+  }
+}
+function drawSky(){
+  const a=sky.amount;
+  c.save();c.setTransform(.8,0,0,.8,0,0);
+  c.fillStyle='rgba(8,21,57,'+a*.54+')';c.fillRect(0,0,W,H);
+  for(const cloud of clouds){
+    c.save();c.translate(cloud.x,cloud.y);c.scale(cloud.scale,cloud.scale);
+    c.globalAlpha=.15+.09*a;
+    for(const shadow of [true,false]){
+      c.fillStyle=shadow?'#002444':a>.65?'#96a8c5':'#fff';
+      c.beginPath();
+      for(const [x,y,r] of [[-102,3,54],[-39,-20,77],[43,-8,66],[113,10,47],[4,21,55]]){
+        c.moveTo(x+r,y);c.arc(x,y,r,0,tau);
+      }
+      c.fill();c.translate(-14,-32);
+    }
+    c.restore();
+  }
+  if(a>.15){
+    c.lineWidth=2.8;c.strokeStyle='rgba(206,240,255,'+a*.52+')';c.beginPath();
+    for(let j=0;j<rain.length*a;j++){
+      const r=rain[j],y=(r.y+time*r.speed)%(H+80)-40;
+      const x=(r.x+W*30-time*r.speed*.32)%(W+400);
+      const u=(x+W+400)%(W+400)-200;
+      c.moveTo(u,y);c.lineTo(u-12*a,y+38*a);
+    }
+    c.stroke();
+    if(sky.light){c.fillStyle='rgba(226,238,255,'+sky.light+')';c.fillRect(0,0,W,H)}
+  }
+  c.restore();
+}
+function swordArc(){
+  const t=limit(1-(swing-time)/.31,0,1);
+  const a=-1.95+3.6*(1-(1-t)**2);
+  c.save();c.translate(hero.x,hero.y+4);c.scale(hero.face||1,1);
+  c.globalAlpha=Math.min(1,(1-t)*6);
+  c.rotate(a);
+  for(let i=0;i<16;i++){
+    c.strokeStyle='rgba(255,250,171,'+(.9-i*.053)+')';
+    c.lineWidth=24-i*1.4;c.beginPath();c.arc(0,0,157,-.124*(i+1),-.124*i);c.stroke();
+  }
+  // A curved blade, brass guard and grip swing together around the hand.
+  c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#412029';c.fillStyle='#e9fbff';
+  c.beginPath();c.moveTo(61,-9);c.quadraticCurveTo(126,2,180,-37);
+  c.quadraticCurveTo(155,13,61,12);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#92522e';c.fillRect(31,-6,31,12);c.strokeRect(31,-6,31,12);
+  c.fillStyle='#ffc932';c.fillRect(55,-21,11,42);c.strokeRect(55,-21,11,42);
+  circle(30,0,9,'#ffce35');c.restore();
+}
+const lennyArt=new Image();
+lennyArt.src='lenny.png';
+let score=0,heldGems=0,delivered=0,victory=false,volley=[],healClock=0;
+const guest={x:960,y:1020};
+const portrait=[[126,0,390,719],[647,8,581,708],[86,792,482,448],[739,793,407,431]];
+function stamp(n,x,y,h){
+  const r=portrait[n],w=h*r[2]/r[3];
+  c.drawImage(lennyArt,...r,x-w/2,y-h/2,w,h);
+}
+const craterArt=new Image(),castArt=new Image();
+craterArt.src='caldera.png';castArt.src='revelers.png';
+let admiral,jewels=[],nextJewel,spawnOrder=[],eruption=[],dancers=[],jigTime=0;
+const remaining=()=>Math.max(0,5-heldGems-delivered);
+function beginVoyage(){
+  jewels=[];eruption=[];
+  admiral={island:volcano,x:volcano.x,y:volcano.y,boss:true,admiral:true,life:32,ready:0,angle:0};
+  enemies.push(admiral);
+  spawnOrder=islands.filter(i=>i!==town&&i!==tiny&&i!==volcano);
+  for(let k=spawnOrder.length-1;k>0;k--){
+    const j=Math.floor(random(k+1));
+    [spawnOrder[k],spawnOrder[j]]=[spawnOrder[j],spawnOrder[k]];
+  }
+  nextJewel=time+30+random(60);
+}
+function updateJewels(){
+  // Four world finds plus the summit drop. A fifth timed find is a fallback.
+  if(time>=nextJewel&&spawnOrder.length&&remaining()>jewels.length){
+    const island=spawnOrder.pop();
+    const sites=marks.filter(m=>m.island===island&&!m.guarded);
+    const site=sites[Math.floor(random(sites.length))];
+    const gem={island,x:site.x+random(190)-95,y:site.y+random(190)-95};
+    inland(gem);jewels.push(gem);
+    tell('A jewel sparkles on '+island.name+'!');until=time+6;
+    nextJewel=time+410+random(100);
+  }
+  if(aboard||inTown())return;
+  for(let k=jewels.length-1;k>=0;k--){
+    const gem=jewels[k];
+    if(gem.island!==hero.island||dist(hero,gem)>77)continue;
+    jewels.splice(k,1);score+=250;burst(gem,'#41ffb3',32);
+    if(remaining())heldGems++;
+    tell(remaining()?'Jewel collected! '+remaining()+' left to find.':'Dock at Port Ruby ♥ to deliver your jewels!');
+    if(!remaining())jewels=[];
+  }
+}
+function summit(dt){
+  if(aboard||hero.island!==volcano||dist(hero,volcano)>660){
+    eruption=[];admiral.x=volcano.x;admiral.y=volcano.y;return;
+  }
+  const a=Math.atan2(hero.y-admiral.y,hero.x-admiral.x);
+  admiral.angle=a;
+  if(dist(hero,admiral)>134&&dist(admiral,volcano)<365){
+    admiral.x+=Math.cos(a)*dt*106;admiral.y+=Math.sin(a)*dt*106;
+  }
+  if(time>=admiral.ready){
+    admiral.ready=time+2.6;
+    eruption.push({x:hero.x,y:hero.y,at:time+1,r:147});
+    for(let j=0;j<4;j++){
+      const angle=a+j*tau/4;
+      eruption.push({x:volcano.x+Math.cos(angle)*365,y:volcano.y+Math.sin(angle)*365,at:time+1.45,r:102});
+    }
+    tell('Move out of the lava circles!');
+  }
+  eruption=eruption.filter(blast=>{
+    if(time<blast.at)return true;
+    burst(blast,'#ff8420',36);
+    if(safe<time&&dist(hero,blast)<blast.r)hurt(2,'Scorched! Keep moving!');
+    return false;
+  });
+}
+function drawSummit(){
+  for(const b of eruption){
+    circle(b.x,b.y,b.r,'#fb320060');circle(b.x,b.y,b.r*limit(1-(b.at-time)/1.5,0,1),'#ff7d21aa');
+    c.beginPath();c.arc(b.x,b.y,b.r,0,tau);c.strokeStyle='#ffea87';c.lineWidth=7;c.stroke();
+  }
+  for(const gem of jewels){
+    circle(gem.x,gem.y,62+Math.sin(time*5)*8,'#64ffb666');
+    stamp(3,gem.x,gem.y-15+Math.sin(time*4)*9,96);
+  }
+}
+
+function tavernCrowd(){
+  const places=[[568,594],[795,620],[1165,610],[1370,650],[582,867],[1250,890],[785,906]];
+  dancers=places.filter(()=>Math.random()>.24);
+  if(dancers.length<3)dancers=places.slice(0,4);
+  dancers=dancers.map(([x,y],j)=>({x:x+random(42)-21,y:y+random(40),phase:random(tau),lady:j%2===0}));
+}
+function drawGuests(){
+  for(const [x,y,flip] of [[280,937,1],[1630,685,-1],[1490,1090,-1]]){
+    c.save();c.translate(x,y);c.scale(flip,1);
+    c.drawImage(castArt,601,728,653,491,-119,-88+3*Math.sin(jigTime*2+x),238,179);c.restore();
+  }
+  for(const d of dancers){
+    const beat=jigTime*6.8+d.phase,hop=Math.abs(Math.sin(beat));
+    const x=d.x+Math.cos(beat/2)*43;
+    c.save();c.translate(x,d.y);
+    c.fillStyle='#34180055';c.beginPath();c.ellipse(0,71,50,13,0,0,tau);c.fill();
+    c.translate(0,-hop*33);c.rotate(.15*Math.cos(beat));
+    c.scale(Math.sin(beat/2)>0?1:-1,1);
+    if(d.lady)c.drawImage(castArt,730,53,437,590,-61,-89,122,168);
+    else c.drawImage(castArt,66,652,501,602,-70,-90,140,168);
+    c.restore();
+  }
+}
+function startQuest(){
+  score=heldGems=delivered=healClock=0;victory=false;volley=[];
+  beginVoyage();
+  const routes=[[2960,3520],[4660,1400],[1200,4090],[8760,3960],[10880,3100]];
+  const [x,y]=routes[Math.floor(random(routes.length))];
+  predators.push({flagship:true,x,y,home:{x,y},angle:0,life:36,reload:2});
+}
+function updateFlagship(m,dt){
+  const d=dist(ship,m), alert=aboard&&d<1040;
+  const goal=alert?ship:m.home;
+  const angle=Math.atan2(goal.y-m.y,goal.x-m.x);
+  const speed=alert?(d>610?44:d<400?-42:0):dist(m,m.home)>290?38:25;
+  m.angle=alert||dist(m,m.home)>290?angle:time*.09;
+  m.x+=dt*speed*Math.cos(m.angle);m.y+=dt*speed*Math.sin(m.angle);
+  keepAtSea(m,315);
+  if(!alert){m.reload=1.8;return}
+  m.reload-=dt;
+  if(m.reload<=0){
+    m.reload=3.2;
+    const side=ship.x<m.x?-1:1;
+    for(let j=-2;j<=2;j++){
+      const x=m.x+side*163,y=m.y+43+j*57;
+      const a=Math.atan2(ship.y-y,ship.x-x)+j*.15;
+      volley.push({x,y,a,life:3.2});
+      burst({x,y},'#ffbd4a',6);
+    }
+    tell('Captain Lenny fires! Keep moving!');
+  }
+}
+function cannonFire(dt){
+  for(const ball of volley){
+    ball.x+=Math.cos(ball.a)*dt*405;ball.y+=Math.sin(ball.a)*dt*405;ball.life-=dt;
+    if(aboard&&dist(ball,ship)<95){ball.life=0;hitHull(2,'Direct hit! Dodge the next volley.')}
+  }
+  volley=volley.filter(b=>b.life>0);
+}
+function drawFlagship(m){
+  c.save();c.translate(m.x,m.y+6*Math.sin(time*1.4));
+  stamp(0,0,0,650);
+  for(let j=0;j<10;j++){
+    const x=(j%2?1:-1)*(88+5*Math.cos(time*2+j));
+    const y=-107+Math.floor(j/2)*72+4*Math.sin(time*5+j);
+    if(j%3===0)sprite(0,{x,y},52,x>0?-1:1);
+    else token(1,x,y,53,x>0?-1:1);
+  }
+  stamp(1,-7,-42+3*Math.sin(time*2),188);
+  stamp(2,0,119+4*Math.sin(time*3),68);
+  meter(0,-337,385,m.life/36,'Captain Lenny');
+  c.font='bold 25px Georgia';c.textAlign='center';c.lineWidth=7;c.strokeStyle='#251119';
+  c.strokeText('First Mate Scott',0,190);c.fillStyle='#fff0bb';c.fillText('First Mate Scott',0,190);
+  if(m.reload<.85&&aboard){
+    for(let j=-2;j<=2;j++)circle(ship.x<m.x?-160:160,43+j*57,15+5*Math.sin(time*24),'#ffbd32');
+  }
+  c.restore();
+}
+function barScene(){
+  c.drawImage(barArt,0,0,W,H);
+  drawGuests();
+  sprite(0,guest,208,hero.face,Math.sin(walk)*.055,-9*Math.abs(Math.sin(walk)));
+  c.save();c.textAlign='center';c.fillStyle='#24140fe8';c.beginPath();
+  c.roundRect(630,35,660,112,32);c.fill();
+  c.font='bold 42px Georgia';c.fillStyle='#fff1c3';
+  c.fillText(hp===5?'Fully healed!':'Resting at Port Ruby',960,92);
+  meter(960,113,540,hp===5?1:healClock/2,'');c.restore();
+}
+function victoryScene(){
+  c.save();c.fillStyle='#001d36bb';c.fillRect(0,0,W,H);
+  c.fillStyle='#072f46';c.strokeStyle='#fed370';c.lineWidth=9;
+  c.beginPath();c.roundRect(323,290,1274,700,60);c.fill();c.stroke();
+  c.textAlign='center';c.font='bold 108px Georgia';c.fillStyle='#ffda69';
+  c.fillText('You won, Captain!',960,467);
+  for(let j=-2;j<=2;j++)stamp(3,960+j*167,610,130);
+  c.fillStyle='#fff7d8';c.font='bold 49px Georgia';
+  c.fillText('Five jewels delivered to Port Ruby',960,762);
+  c.fillText('Score  '+score+'   ·   +500 delivery bonus included',960,852);
+  c.restore();
 }
 function hunt(){
-  marks=islands.slice(0,5).flatMap(island=>[[-410,-13],[70,215],[365,-85]].map(([x,y])=>({
-    island,x:island.x+x+random(110)-55,y:island.y+y+random(112)-56,found:false
-  })));
-  enemies=islands.slice(0,5).flatMap(island=>[[-215,-105],[190,-60],[-256,175],[400,116],[-12,-130]].map(([x,y])=>({
-    island,x:x+island.x,y:y+island.y,angle:random(tau),turn:0,life:2
-  })));
+  shuffleSeas();
+  marks=[];enemies=[];
+  digSites.forEach((sites,id)=>{
+    if(!sites)return;
+    const island=islands[id];
+    for(const [x,y] of sites){
+      const m={island,...local(island,x+random(26)-13,y+random(26)-13),found:false};
+      inland(m);marks.push(m);
+    }
+    for(let n=0;n<5;n++){
+      const [x,y]=sites[n%3];
+      const foe={island,...local(island,x+random(148)-74,y+random(148)-74),angle:random(tau),turn:0,life:2};
+      inland(foe);enemies.push(foe);
+    }
+  });
   marks.push(...[[-1040,0],[1000,0],[0,0]].map(([x,y])=>({
     island:jungle,x:jungle.x+x,y:jungle.y+y,guarded:x===0,found:false
   })));
@@ -75,8 +401,10 @@ function hunt(){
   }
   boss={island:jungle,boss:true,x:jungle.x,y:jungle.y,life:16,angle:0,slam:0,ready:0};
   enemies.push(boss);
-  predators=[[6460,1880],[1980,930],[4200,1750],[6890,3000],[9210,5740]]
-    .map(([x,y],i)=>({x,y,home:{x,y},kraken:i===0,life:i?4:18,angle:i,turn:0}));
+  for(const p of [...marks,...enemies])inland(p);
+  predators=[[6460,1880],[4200,1750],[9210,5740],[deep.x,deep.y]]
+    .map(([x,y],i)=>({x,y,home:{x,y},kraken:i===0,mega:i===3,life:[18,4,4,22][i],angle:i,turn:0}));
+  startQuest();
   for(const r of rocks)r.used=false;
   hull=10;shield=time+4;venom=0;
   shots=[]; hp=5; safe=time+2;
@@ -98,6 +426,62 @@ const rocks=[
 const shoals=rocks.flatMap(r=>r.kind===1?
   [-1,1].map(d=>({x:r.x+d*r.w*.31,y:r.y,r:158})):
   [{x:r.x,y:r.y,r:r.w*.34+66}]);
+const deep={x:12200,y:5130}, vortex={x:6300,y:8040};
+const zones=[],fixedRocks=rocks.length,fixedShoals=shoals.length;
+function shuffleSeas(){
+  // Shuffle whole encounters between well-separated patches of open water.
+  zones.length=0;rocks.length=fixedRocks;shoals.length=fixedShoals;
+  const sites=[[1610,8420],[3990,9010],[8880,8710],[11550,9000],[13230,7040]];
+  for(const [name,kind] of [['Sunken Temple',4],['Coral Maze',5],['Lost Fleet',3],['Lantern Reach',2],['Twin Arches',1]]){
+    const [x,y]=sites.splice(Math.floor(random(sites.length)),1)[0];
+    const z={name,kind,x:x+random(300)-150,y:y+random(300)-150};
+    zones.push(z);
+    const n=kind===5?9:kind===1?2:kind===3?4:6;
+    for(let k=0;k<n;k++){
+      const a=tau*k/n+random(.32),d=k===0&&kind!==1?0:520+random(260);
+      const type=k===0||[1,3,5].includes(kind)?kind:k%2?0:5;
+      const r={x:z.x+d*Math.cos(a),y:z.y+d*Math.sin(a),kind:type,
+        w:type===1?740:type===4?490:type===2?435:210+random(120)};
+      rocks.push(r);
+      if(type===1)for(const sign of [-1,1])shoals.push({x:r.x+sign*230,y:r.y,r:156});
+      else shoals.push({x:r.x,y:r.y,r:r.w*.34+66});
+    }
+  }
+  swimmers.length=0;
+  for(let n=0;n<240&&swimmers.length<24;n++){
+    const x=180+random(worldW-360),y=180+random(worldH-360);
+    if(coast({x,y},closest({x,y})).gap>265&&swimmers.every(a=>dist(a,{x,y})>1220))
+      swimmers.push({x,y,id:swimmers.length%4,phase:random(tau)});
+  }
+}
+function hitHull(damage,message){
+  if(!aboard||time<shield)return;
+  shield=time+1.6;hull=Math.max(0,hull-damage);
+  burst(ship,'#ff8543',25);tell(message);
+  if(!hull){
+    Object.assign(ship,{x:140,y:640,angle:0});hull=10;shield=time+5;
+    shots=[];tell('Ship repaired at Skull Cove. Loot saved!');
+  }
+}
+function current(dt){
+  const d=dist(ship,vortex);
+  if(!aboard||d>620)return;
+  const angle=Math.atan2(vortex.y-ship.y,vortex.x-ship.x);
+  const pull=dt*(1-d/620)*290;
+  ship.x+=pull*(Math.cos(angle)+.62*Math.sin(angle));
+  ship.y+=pull*(Math.sin(angle)-.62*Math.cos(angle));
+  if(d<286)hitHull(2,'Whirlpool! Sail out of the spiral!');
+}
+function drawVortex(){
+  c.save();c.translate(vortex.x,vortex.y);c.rotate(time*1.44);
+  c.drawImage(depths,656,10,568,556,-356,-356,712,712);
+  for(let n=0;n<32;n++){
+    const r=355+n%5*39;
+    c.strokeStyle='rgba(200,250,255,'+(.6-.1*(n%5))+')';
+    c.lineWidth=3+n%4;c.beginPath();c.arc(0,0,r,n*2.4,n*2.4+.14);c.stroke();
+  }
+  c.restore();
+}
 function avoidRocks(){
   for(const rock of shoals){
     const d=dist(ship,rock);
@@ -108,6 +492,11 @@ function avoidRocks(){
 }
 const salvage=()=>aboard&&rocks.find(r=>r.kind===3&&!r.used&&dist(r,ship)<410);
 function regionName(p){
+  if(dist(p,vortex)<1150)return 'The Maelstrom';
+  if(dist(p,deep)<1450)return 'Shark Deep';
+  const zone=zones.find(z=>dist(z,p)<1250);
+  if(zone)return zone.name;
+  if(p.y>6750||p.x>10750)return 'Uncharted Sea';
   if(p.y<4200)return 'Open Sea';
   if(p.x<3050)return 'Beacon Bay';
   if(p.x<5500)return 'Needle Strait';
@@ -125,7 +514,8 @@ function drawReefs(){
     if(Math.abs(r.x-cx-W/2)>W/2+500||Math.abs(r.y-cy-H/2)>H/2+600)continue;
     const h=r.w*(r.kind===1?.8:r.kind===2?1.18:1);
     const top=r.y-h*.78;
-    c.drawImage(reefs,r.kind%2*627,r.kind>1?627:0,627,627,r.x-r.w/2,top,r.w,h);
+    if(r.kind>=4)c.drawImage(depths,r.kind===4?0:642,573,r.kind===4?640:612,680,r.x-r.w/2,top,r.w,h);
+    else c.drawImage(reefs,r.kind%2*627,r.kind>1?627:0,627,627,r.x-r.w/2,top,r.w,h);
     if(r.kind===2){
       c.save();c.translate(r.x,top+h*.16);c.rotate(time*.8);
       const light=c.createLinearGradient(0,0,850,0);
@@ -138,44 +528,55 @@ function drawReefs(){
 function canBoard(){if(inTown())return dist(hero,dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
 function interact(){
   if(!live||paused)return;
+  if(victory){victory=false;resetInput();tell('Keep exploring, Captain!');return}
   if(inBar){
-    inBar=false;resetInput();tell('Back to the docks!');return;
+    hero.y=town.y-50;inBar=false;resetInput();tell('Back to the docks!');return;
   }
   if(atBar()){
-    inBar=true;hp=5;venom=0;resetInput();return;
+    tavernCrowd();inBar=true;healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
   }
   const wreck=salvage();
   if(wreck){
     hull=10;wreck.used=true;burst(ship,'#90ffdd');tell('Salvaged planks! Hull fully repaired.');return;
   }
   if(nearPort()){
-    Object.assign(ship,{x:town.x,y:town.y+502,angle:0});
+    Object.assign(ship,{x:town.x,y:town.y+560,angle:0});
     Object.assign(hero,dock,{island:town});landing={...dock};
-    aboard=false;safe=time;cooldown=0;tell('Walk north to the heart for a free drink!');return;
+    aboard=false;safe=time;cooldown=0;
+    if(heldGems){
+      delivered+=heldGems;heldGems=0;
+      tell('Jewels delivered! '+delivered+' of 5 at Port Ruby.');
+      if(delivered===5){victory=true;score+=500;resetInput()}
+    }else tell('Walk north and use E at the tavern door.');
+    return;
   }
   if(inTown()&&!canBoard()){tell('Go to the heart or return to the anchor.');return}
   if(aboard){
-    if(count()===marks.length){hunt();tell('New hunt! Eighteen new treasures await.');return}
+    if(count()===marks.length&&delivered===5){hunt();tell('New hunt! Twenty-one new treasures await.');return}
     const island=closest(ship);
     if(radius(ship,island)>1.28){tell('Sail closer to the beach!');return}
-    Object.assign(hero,shore(ship,.81,island),{island}); inland(hero);
+    Object.assign(hero,offset(ship,island,-74),{island}); inland(hero);
     landing={x:hero.x,y:hero.y};
-    aboard=false; safe=time+2; cooldown=0; tell(island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    aboard=false; safe=time+2; cooldown=0; tell(island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(near()){
     const m=near();
     if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
     m.found=true; venom=0; burst(m,'#ffce21',45);
-    hp=Math.min(5,hp+1);
-    tell(count()===marks.length?'All 18! Return to your ship.':cleared(hero.island)?'Island cleared! Board your ship.':'Treasure found!');
+    score+=100;
+    tell(count()===marks.length?'All chests found! Watch for green jewels.':cleared(hero.island)?'Island cleared! Board your ship.':'Treasure found!');
   } else if(canBoard()){
     aboard=true; until=0; shield=time+3;venom=0;
-    if(count()===marks.length) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
+    if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');
 }
 function damage(e,amount) {
   e.life-=amount;
+  if(e.life<=0)score+=e.boss?500:e.snake?40:25;
   burst(e,e.life<=0?'#fff9dc':'#ffae40');
-  if(e.boss&&e.life<=0){tell('The crown is yours! Dig at the center.');burst(e,'#ffcf32',48)}
+  if(e.admiral&&e.life<=0){
+    eruption=[];jewels.push({x:e.x,y:e.y,island:volcano});
+    burst(e,'#50ffbb',60);tell('Admiral Ash fell! Walk over his jewel.');
+  }else if(e.boss&&e.life<=0){tell('The crown is yours! Dig at the center.');burst(e,'#ffcf32',48)}
   if(e.life>0&&!e.boss){
     e.x+=(e.x-hero.x)*.5; e.y+=(e.y-hero.y)*.5; inland(e);
   }
@@ -189,7 +590,7 @@ function attack(target){
     const ball={x:ship.x+60*Math.cos(a),y:ship.y+60*Math.sin(a),a,life:1.85};
     shots.push(ball);burst(ball,'#fff3c1',8);
   }else{
-    swing=time+.27;
+    swing=time+.31;
     const foe=enemies.filter(e=>e.life>0&&dist(hero,e)<230).sort((a,b)=>dist(hero,a)-dist(hero,b))[0];
     if(foe){
       hero.face=Math.sign(foe.x-hero.x)||1;
@@ -230,28 +631,22 @@ function guardTemple(dt){
 }
 function seaBattle(dt){
   predators=predators.filter(m=>m.life>0);
+  cannonFire(dt);
   for(const m of predators){
+    if(m.flagship){updateFlagship(m,dt);continue}
     const d=dist(ship,m);
-    const hunting=aboard&&d<(m.kraken?1100:730);
+    const hunting=aboard&&d<(m.mega?1320:m.kraken?1100:730);
     if(hunting || dist(m,m.home)>360){
       const goal=hunting?ship:m.home;
       m.angle=Math.atan2(goal.y-m.y,goal.x-m.x);
     }else if(time>=m.turn){m.turn=time+2;m.angle=random(tau)}
-    const reach=m.kraken?202:130;
+    const reach=m.mega?233:m.kraken?202:130;
     if(hunting&&d<reach){
-      if(time>shield){
-        shield=time+1.6;hull=Math.max(0,hull-(m.kraken?2:1));
-        burst(ship,'#ff8543',25);tell(m.kraken?'Kraken! Hold Fire!':'Shark attack! Hold Fire!');
-        if(!hull){
-          Object.assign(ship,{x:140,y:640,angle:0});hull=10;shield=time+5;
-          shots=[];tell('Ship repaired at Skull Cove. Loot saved!');
-        }
-      }
+      hitHull(m.kraken||m.mega?2:1,m.mega?'Megalodon! Hold Fire!':m.kraken?'Kraken! Hold Fire!':'Shark attack! Hold Fire!');
     }else{
-      const step=dt*(hunting?(m.kraken?228:264):56);
+      const step=dt*(hunting?(m.mega?370:m.kraken?228:264):56);
       m.x+=step*Math.cos(m.angle);m.y+=step*Math.sin(m.angle);
-      const i=closest(m);
-      if(radius(m,i)<1.13)Object.assign(m,shore(m,1.13,i));
+      keepAtSea(m,95);
       m.x=limit(m.x,100,worldW-100);m.y=limit(m.y,100,worldH-100);
     }
   }
@@ -292,27 +687,47 @@ function vessel(){
 }
 function drawThreats(){
   for(const m of predators){
+    if(m.flagship){drawFlagship(m);continue}
+    if(m.mega){
+      c.save();c.translate(m.x,m.y+9*Math.sin(time*3));c.scale(Math.cos(m.angle)>0?1:-1,1);
+      c.drawImage(depths,5,32,624,508,-208,-166,416,332);c.restore();
+      meter(m.x,m.y-194,320,m.life/22,'Megalodon');continue;
+    }
     const h=m.kraken?272:78;
     token(m.kraken?5:6,m.x,m.y+6*Math.sin(time*4),h,Math.cos(m.angle)>0?1:-1);
     if(dist(m,ship)<950||m.kraken)
       meter(m.x,m.y-h/2-25,h*.95,m.life/(m.kraken?18:4),m.kraken?'The Kraken':'');
   }
 }
+
 function update(dt){
-  if(inBar)return;
-  time+=dt;
+  if(victory)return;
+  if(!inBar){time+=dt;updateSky(dt)}
   if(keys.has('Space')||keys.has('hold'))attack();
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
   const x=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
   const y=dy+held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
   const mag=Math.hypot(x,y), p=aboard?ship:hero;
+  if(inBar){
+    jigTime+=dt;
+    if(hp<5){
+      healClock+=dt;
+      if(healClock>=2){hp++;healClock-=2}
+    }
+    if(mag>.13){
+      const step=dt*440/Math.max(1,mag);
+      guest.x=limit(guest.x+x*step,465,1455);
+      guest.y=limit(guest.y+y*step,535,1155);
+      if(x)hero.face=Math.sign(x);walk+=dt*14;
+    }
+    return;
+  }
   if(mag>.13){
     const step=dt*(aboard?510:310)/Math.max(1,mag);
     p.x+=x*step;p.y+=y*step;
     if(aboard){
       ship.angle=Math.atan2(y,x);
-      const island=closest(ship);
-      if(radius(ship,island)<1.1) Object.assign(ship,shore(ship,1.1,island));
+      keepAtSea(ship,90);
       avoidRocks();
       ship.x=limit(ship.x,138,worldW-138);ship.y=limit(ship.y,138,worldH-138);
       if(Math.random()<.5) sparks.push({x:p.x-125*Math.cos(p.angle),y:p.y-125*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
@@ -322,10 +737,10 @@ function update(dt){
   }
   for(const b of shots){
     b.x+=dt*930*Math.cos(b.a);b.y+=dt*930*Math.sin(b.a);b.life-=dt;
-    const monster=predators.find(e=>e.life>0&&dist(e,b)<(e.kraken?116:57));
+    const monster=predators.find(e=>e.life>0&&(e.flagship?Math.abs(e.x-b.x)<166&&Math.abs(e.y-b.y)<305:dist(e,b)<(e.mega?161:e.kraken?116:57)));
     if(monster){
       monster.life-=2;b.life=0;burst(monster,'#9fefff');
-      if(monster.life<=0){burst(monster,'#ffe66c',32);tell(monster.kraken?'Kraken defeated!':'Shark chased away!')}
+      if(monster.life<=0){score+=monster.flagship?1000:monster.mega||monster.kraken?500:100;burst(monster,'#ffe66c',32);tell(monster.flagship?'Captain Lenny defeated! +1000':monster.mega?'Megalodon defeated!':monster.kraken?'Kraken defeated!':'Shark chased away!')}
       continue;
     }
     const e=enemies.find(e=>!e.boss&&e.life>0&&dist(e,b)<57);
@@ -333,9 +748,10 @@ function update(dt){
   }
   shots=shots.filter(b=>b.life>0);
   enemies=enemies.filter(e=>e.life>0);
-  seaBattle(dt);
+  current(dt);seaBattle(dt);updateJewels();
   if(venom&&time>=venom){venom=0;if(!aboard)hurt(1,'Venom!');}
   for(const e of enemies){
+    if(e.admiral){summit(dt);continue}
     if(e.boss){guardTemple(dt);continue}
     const chase=!aboard&&dist(hero,e)<315&&safe<time;
     if(chase)e.angle=Math.atan2(hero.y-e.y,hero.x-e.x);
@@ -353,22 +769,32 @@ function update(dt){
 
 // Extend the ocean beyond the painted map so the entire coast is navigable.
 function paintMap(island,id){
+  if(island.scenery)return;
   const map=document.createElement('canvas');map.width=W;map.height=H;
   island.map=map;
   const g=map.getContext('2d');
-  if(island===town)g.drawImage(portArt,192,128,1536,1024);
-  else if(island===jungle)g.drawImage(forest,192,128,1536,1024);
-  else if(!id) g.drawImage(sea,192,128);
-  else g.drawImage(regions,(id-1)%2*768,id>2?512:0,768,512,192,128,1536,1024);
+  const sheet=id>=1&&id<=4?regions:coasts;
+  const cell=sheet===regions?id-1:[0,5,6,7].indexOf(id);
+  const trim=sheet===coasts&&cell<2?28:0;
+  g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
+  if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
+  else g.drawImage(sheet,cell%2*768,cell>1?512:0,768,512-trim,192,128,1536,1024-2*trim);
   // Blend the map edges into the open sea.
   const water='#057dd7';
   g.fillStyle=water;
   g.fillRect(0,0,W,128);g.fillRect(0,H-128,W,128);
   g.fillRect(0,128,192,1024);g.fillRect(W-192,128,192,1024);
-  for(const [x,y,u,v] of [[192,0,255,0],[W-192,0,W-255,0],[0,128,0,144],[0,H-128,0,H-204]]){
+  for(const [x,y,u,v] of [[192,0,255,0],[W-192,0,W-255,0],[0,128,0,144],[0,H-128-2*trim,0,H-206-2*trim]]){
     const fade=g.createLinearGradient(x,y,u,v);
     fade.addColorStop(0,water);fade.addColorStop(1,water+'00');
     g.fillStyle=fade;g.fillRect(0,0,W,H);
+  }
+  // The tavern roof extends just above the atlas cell.
+  if(island===town){
+    g.drawImage(coasts,193,478,371,62,578,60,742,124);
+    const sky=g.createLinearGradient(0,60,0,102);
+    sky.addColorStop(0,water);sky.addColorStop(1,water+'00');
+    g.fillStyle=sky;g.fillRect(578,60,742,42);
   }
   for(let i=0;i<750;i++){
     const x=random(W),y=random(H);
@@ -389,19 +815,8 @@ function sprite(id,p,h,flip=1,angle=0,bob=0){
   c.drawImage(crew,...crop,-w/2,-h/2,w,h);c.restore();
 }
 // Swim loops stay entirely offshore. Dolphins leap at the crest of each loop.
-const swimmers=[];
-for(const [j,i] of islands.entries()){
-  for(let k=0;k<7;k++){
-    const a=k*tau/7+.36;
-    swimmers.push({x:i.x+880*Math.cos(a),y:i.y+592*Math.sin(a),
-      id:[0,1,2+j%2,1,0,1,3-j%2][k],phase:a*3});
-  }
-}
-for(let x=350;x<worldW;x+=520)for(let y=330;y<worldH;y+=580){
-  if(radius({x,y},closest({x,y}))>1.8)
-    swimmers.push({x,y,id:Math.floor(random(4)),phase:random(tau)});
-}
 const animalCrops=[[48,128,557,396],[680,55,523,501],[22,671,598,529],[638,665,598,535]];
+const swimmers=[];
 function swim(){
   for(const a of swimmers){
     if(a.x<cx-200||a.x>cx+W+200||a.y<cy-140||a.y>cy+H+140)continue;
@@ -416,7 +831,7 @@ function swim(){
     c.drawImage(wildlife,...crop,-w/2,-h/2,w,h);c.restore();
   }
 }
-const glints=Array.from({length:2200},()=>[random(worldW),random(worldH),random(tau)]);
+const glints=Array.from({length:4300},()=>[random(worldW),random(worldH),random(tau)]);
 function ocean(){
   const p=inTown()?town:aboard?ship:hero;
   cx=limit(p.x-W/2,0,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
@@ -424,7 +839,7 @@ function ocean(){
   c.fillStyle='#057dd7';c.fillRect(cx,cy,W,H);
   for(const i of islands){
     const x=i.x-960*i.size,y=i.y-615*i.size;
-    if(x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
+    if(!i.scenery&&x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
       c.drawImage(i.map,x,y,W*i.size,H*i.size);
   }
   for(const [x,y,a] of glints){
@@ -432,7 +847,7 @@ function ocean(){
     c.fillStyle='rgba(170,243,255,'+(.26+.21*Math.sin(time*2+a))+')';
     c.fillRect(x+7*Math.sin(time+a),y,12+a*4,4);
   }
-  swim();
+  drawVortex();swim();
   drawReefs();
 }
 function chart(){
@@ -446,18 +861,30 @@ function chart(){
     if(island===town){
       circle(x,y,20,'#b92138');c.fillStyle='#fff';c.font='bold 29px Georgia';c.fillText('♥',x-13,y+10);continue;
     }
-    c.fillStyle=cleared(island)?'#54e3af':'#ffd26b';
-    c.beginPath();c.ellipse(x,y,18*island.size,10*island.size,0,0,tau);c.fill();
+    c.fillStyle=island===volcano&&admiral.life>0?'#ff7035':cleared(island)?'#54e3af':'#ffd26b';
+    c.beginPath();
+    for(const {a} of island.edges)c.lineTo(1599+a.x*282/worldW,32+a.y*164/worldH);
+    c.closePath();c.fill();
+    if(island.scenery)continue;
     if(cleared(island)){c.fillStyle='#143742';c.font='bold 28px Arial';c.fillText('✓',x-11,y+10)}
   }
   for(const r of rocks)circle(1599+r.x*282/worldW,32+r.y*164/worldH,r.kind===2?6:3,r.kind===2?'#fffd99':'#aacbd3');
+  for(const p of [vortex,...predators.filter(m=>m.mega||m.kraken||m.flagship)]){
+    for(const gem of jewels){
+    const gx=1599+gem.x*282/worldW,gy=32+gem.y*164/worldH;
+    circle(gx,gy,13,'#013830');stamp(3,gx,gy,23);
+  }
+  const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
+    if(p.flagship){c.fillStyle='#ffeb75';c.font='bold 26px Georgia';c.fillText('L',x-8,y+8);continue}
+    circle(x,y,9,p===vortex?'#7be7ff':'#ff835e');circle(x,y,4,'#05283f');
+  }
   if(!aboard){
     circle(1599+ship.x*282/worldW,32+ship.y*164/worldH,8,'#50ddff');
   }
   const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
   circle(x,y,12,'white');circle(x,y,8,'#da2438');
   c.textAlign='center';c.fillStyle='#fff3d1';c.font='bold 29px Georgia';
-  c.fillText(radius(p,i)>1.65?regionName(p):i===town?'Port Ruby':i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
+  c.fillText(radius(p,i)>1.65?regionName(p):i===town||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
   c.textAlign='left';
 }
 function draw(){
@@ -470,11 +897,15 @@ function draw(){
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
-  drawThreats();vessel();
+  drawSummit();drawThreats();vessel();
   if(inTown()){
     marker(doorway,'♥','#c52145');marker(dock,'⚓','#075682');
   }
   for(const e of enemies){
+    if(e.admiral){
+      c.drawImage(castArt,32,0,592,643,e.x-182,e.y-235+6*Math.sin(time*4),364,395);
+      meter(e.x,e.y-264,360,e.life/32,'Admiral Ash');continue;
+    }
     if(e.boss){
       if(e.slam){
         circle(e.x,e.y,220,'#ec241c5e');
@@ -493,48 +924,45 @@ function draw(){
     if(time<safe)c.globalAlpha=.78+.2*Math.cos(time*17);
     sprite(0,hero,126,hero.face,Math.sin(walk)*.045,-7*Math.abs(Math.sin(walk)));
     c.globalAlpha=1;
-    if(swing>time){
-      const a=(1-(swing-time)/.27)*tau;
-      c.save();c.translate(hero.x,hero.y);c.scale(hero.face,1);
-      c.rotate(a-2);
-      for(let n=0;n<12;n++){
-        c.globalAlpha=(12-n)/12;c.strokeStyle=n<3?'#fff':'#ffe066';
-        c.lineWidth=19-n;c.beginPath();c.arc(0,0,149,-n*.34-.37,-n*.34);c.stroke();
-      }
-      c.restore();
-    }
+    if(swing>time)swordArc();
+  }
+  for(const b of volley){
+    circle(b.x,b.y,27,'#ff542b');circle(b.x,b.y,21,'#ffc028');circle(b.x,b.y,15,'#341413');
   }
   for(const b of shots){
     circle(b.x,b.y,19,'#ffce58');circle(b.x,b.y,15,'#1d2130');circle(b.x-5,b.y-5,5,'#a5b4be');
   }
   for(const s of sparks)circle(s.x,s.y,s.life*15,s.color);
-  if(!aboard&&hero.island===jungle&&dist(hero,ship)>720){
+  if(!aboard&&(hero.island===jungle||hero.island===volcano)&&dist(hero,ship)>720){
     const a=Math.atan2(landing.y-hero.y,landing.x-hero.x);
     c.save();c.translate(hero.x+158*Math.cos(a),hero.y+158*Math.sin(a));c.rotate(a);
     c.beginPath();c.moveTo(23,0);c.lineTo(-13,-16);c.lineTo(-7,0);c.lineTo(-13,16);c.closePath();
     c.strokeStyle='#052443';c.lineWidth=6;c.stroke();c.fillStyle='#55edff';c.fill();c.restore();
   }
-  c.save();chart();c.restore();
-  if(inBar){
-    c.drawImage(barArt,0,0,W,H);
-    c.fillStyle='#271508df';c.fillRect(0,1070,W,210);c.textAlign='center';
-    c.fillStyle='#ffd867';c.font='bold 65px Georgia';c.fillText('A round of pirate punch!',960,1150);
-    c.fillStyle='#fff';c.font='bold 50px Georgia';c.fillText('♥  Full health  ·  5 / 5',960,1227);
-    c.textAlign='left';
-  }
+  // Indoor backgrounds and overlays use screen coordinates, independent of the camera.
+  c.setTransform(.8,0,0,.8,0,0);
+  if(inBar)barScene();
+  else{drawSky();c.save();chart();c.restore()}
+  if(victory)victoryScene();
   if(paused){
     c.fillStyle='#03263dbb';c.fillRect(0,0,W,H);c.fillStyle='#ffe283';
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown();
-  const label=salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length?'New hunt':'Land'):near()?'Dig':canBoard()?'Board':'Dig';
-  const hint=paused?'Press Resume to continue':inBar?'Press E or Leave to return to town.':salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':time<until?flash:
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?'Dig':canBoard()?'Board':'Dig';
+  const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':time<until?flash:
+    !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
+    heldGems+delivered===5&&heldGems>0?'Dock at Port Ruby ♥ to win!':
     inTown()?'♥ Tavern to the north · ⚓ Ship to the south':nearPort()?'Dock at Port Ruby for free healing!':
-    aboard&&ship.y>4220&&!nearPort()?'♥ Port Ruby on the map · Look for shipwrecks':
-    aboard?(count()===marks.length?'Treasure aboard! Explore or start again.':cleared(closest(ship))?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
-    near()?'Dig here!':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Return to the ship with your loot!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
+    aboard&&dist(ship,vortex)<620?'Sail away from the spiral!':
+    jewels.length&&aboard?'Green jewel at '+jewels[0].island.name+' · Walk over it!':
+    aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'♥ Port Ruby on the map · Look for shipwrecks':
+    aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
+    near()?'Dig here!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
   function show(id,value){if($(id).textContent!==value)$(id).textContent=value}
   show('hint',hint);show('hearts',aboard?'Hull '+Math.ceil(hull)+'/10':(venom?'☠ ':'')+'♥'.repeat(hp)+'♡'.repeat(5-hp));show('loot','Loot '+count()+'/'+marks.length);
+  show('points','Score '+score);
+  show('gems',delivered===5?'◆ 5/5 delivered':'◆ '+heldGems+' held · '+delivered+' delivered · '+remaining()+' left to find');
   show('action',label+' · E');show('attack',(aboard?'Fire':'Sword')+' · Space');
 }
 function resetInput(){keys.clear();dx=dy=0;stick.firstElementChild.style.transform=''}
@@ -582,11 +1010,11 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([sea.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),forest.decode(),galleon.decode(),portArt.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
   document.querySelector('main').hidden=true;$('voyage').hidden=false;
-  live=true;hunt();tell("Sail south to the ♥ for Port Ruby!");window.startMusic?.();requestAnimationFrame(frame);
+  live=true;hunt();tell("Walk over green jewels. Deliver 5 at Port Ruby ♥!");window.startMusic?.();requestAnimationFrame(frame);
 };
 })();

@@ -60,6 +60,17 @@ canvas{display:block;width:100%;border-radius:14px;outline:2px solid #ffce64;tou
  header{font-size:12px;gap:3px;flex-wrap:wrap}
  #hearts{letter-spacing:0}
 }
+#gems{color:#72ffca;font-size:clamp(12px,1.25vw,17px)}
+header{gap:8px;flex-wrap:wrap;font-size:clamp(14px,1.5vw,18px)}
+@media(max-width:850px){
+ header{font-size:13px;gap:4px}
+ header .group{flex-basis:100%;justify-content:center;margin:4px 0}
+ #voyage{width:min(100%,calc((100dvh - 210px)*1.5))}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #voyage{width:min(69vw,calc((100dvh - 130px)*1.5))}
+ header{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -68,14 +79,14 @@ canvas{display:block;width:100%;border-radius:14px;outline:2px solid #ffce64;tou
 <path fill="#04728c" stroke="#26b4be" d="M0 40q150 -46 300 0t300 0t300 0t300 0v100H0Z"/>
 <path fill="#024661" d="M0 70q150 40 300 0t300 0t300 0t300 0v100H0Z"/>
 </svg>
-<h1>The southern seas</h1>
+<h1>The curse of Mount Cinder</h1>
 <figure><img src="poster.png" width="1536" style="height:auto" alt="Pirate Island 2 — The Loot Strikes Back. Three pirates chase a runaway treasure chest. Built by Flash in Pan Studios."></figure>
 <button id="play" disabled>Loading island…</button>
-<p id="intro">Hunt 18 treasures or sail south to the ♥ for Port Ruby.</p>
+<p id="intro">Walk over rare green jewels. Deliver five to Port Ruby ♥ to win!</p>
 </main>
 <section id="voyage" hidden>
 <header>
-<span id="hearts"></span><span id="loot"></span>
+<span id="hearts"></span><span id="points"></span><span id="gems"></span><span id="loot"></span>
 <div class="group"><select id="track" aria-label="Music track"><option>Original jig</option><option>Coral waltz</option><option>Storm chase</option><option>Moonlit tide</option></select><button class="blue" id="music">♫ Music</button><button class="blue" id="pause">Pause</button></div>
 </header>
 <canvas width="1536" height="1024" aria-label="Treasure island. Move with arrows or WASD, Space attacks, E interacts."></canvas>
