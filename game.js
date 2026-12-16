@@ -233,6 +233,8 @@ function stamp(n,x,y,h){
   const r=portrait[n],w=h*r[2]/r[3];
   c.drawImage(lennyArt,...r,x-w/2,y-h/2,w,h);
 }
+const cardPlayers=new Image();
+cardPlayers.src='cardplayers.png';
 const craterArt=new Image(),castArt=new Image();
 craterArt.src='caldera.png';castArt.src='revelers.png';
 let admiral,jewels=[],nextJewel,spawnOrder=[],eruption=[],dancers=[],jigTime=0;
@@ -313,7 +315,7 @@ function tavernCrowd(){
   dancers=dancers.map(([x,y],j)=>({x:x+random(42)-21,y:y+random(40),phase:random(tau),role:cast.length?cast.splice(Math.floor(random(cast.length)),1)[0]:j%2}));
 }
 function drawGuests(){
-  for(const [x,y,flip] of [[280,937,1],[1630,685,-1],[1490,1090,-1]]){
+  for(const [x,y,flip] of [[1630,685,-1],[1490,1090,-1]]){
     c.save();c.translate(x,y);c.scale(flip,1);
     c.drawImage(castArt,601,728,653,491,-119,-88+3*Math.sin(jigTime*2+x),238,179);c.restore();
   }
@@ -389,6 +391,14 @@ function drawFlagship(m){
 }
 function barScene(){
   c.drawImage(barArt,0,0,W,H);
+  c.save();
+  c.fillStyle='#491e10';c.strokeStyle='#ffc65a';c.lineWidth=4;
+  c.beginPath();c.roundRect(832,365,256,63,14);c.fill();c.stroke();
+  c.fillStyle='#fff2b1';c.font='bold 44px Georgia';c.textAlign='center';
+  c.fillText('Michael',960,410);
+  c.fillStyle='#43160866';c.beginPath();c.ellipse(285,1102,201,43,0,0,tau);c.fill();
+  c.drawImage(cardPlayers,72,855,420,280);
+  c.restore();
   drawGuests();
   sprite(0,guest,208,hero.face,Math.sin(walk)*.055,-9*Math.abs(Math.sin(walk)));
   c.save();c.textAlign='center';c.fillStyle='#24140fe8';c.beginPath();
@@ -592,10 +602,10 @@ function interact(){
   if(!live||paused)return;
   if(victory){victory=false;resetInput();tell('Keep exploring, Captain!');return}
   if(inBar){
-    hero.y=town.y-50;inBar=false;resetInput();tell('Back to the docks!');return;
+    hero.y=town.y-50;inBar=false;window.tavernMusic?.(false);resetInput();tell('Back to the docks!');return;
   }
   if(atBar()){
-    tavernCrowd();inBar=true;healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
+    tavernCrowd();inBar=true;window.tavernMusic?.(true);healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
   }
   const wreck=salvage();
   if(wreck){
@@ -1092,7 +1102,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([cardPlayers.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{

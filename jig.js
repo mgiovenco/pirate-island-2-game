@@ -34,14 +34,44 @@ if (AudioEngine) {
     {tune:['A-- ecA','G-- dcG','F-A c-A','E-- G--','A-c e-g','f-- e-d','cAG E-G','A-- ---'],
       bass:[33,31,29,36,33,38,36,33],step:.238,voice:'sine',volume:.23}
   ];
+  // Port Ruby Reel: two strains, with a plucked offbeat and a whistle doubling the melody.
+  const reel={
+    tune:['CEG AGc','BAG DGB','Ace cAG','FAc AGF',
+          'EGc edc','Acf ecA','GBd BAG','EGC C--',
+          'ece gec','dBd gdB','Ace aec','fef cAF',
+          'EGc gec','AFA cAF','GBd edB','cGE C--'],
+    bass:[36,43,45,41,36,41,43,36,36,43,45,41,36,41,43,36],
+    step:.154,voice:'triangle',volume:.26
+  };
   const selector=document.querySelector('#track');
+  const tavernOption=new Option('Port Ruby Reel');
+  let indoors=false;
   let index=0, changeAt=Infinity;
   const voices=new Set();
-  selector.onchange=()=>{
+  function resetPhrase(){
     for(const osc of voices) osc.stop();
     voices.clear();
-    index=selector.selectedIndex;
+    master.gain.cancelScheduledValues(ctx.currentTime);
     next=bar=0; changeAt=Infinity;
+  }
+  window.tavernMusic=enter=>{
+    if(indoors===enter)return;
+    resetPhrase();
+    indoors=enter;
+    if(enter){
+      index=selector.selectedIndex;
+      selector.add(tavernOption);
+      tavernOption.selected=true;
+    }else{
+      tavernOption.remove();
+      selector.selectedIndex=index;
+    }
+    selector.disabled=enter;
+    schedule();
+  };
+  selector.onchange=()=>{
+    resetPhrase();
+    index=selector.selectedIndex;
     ctx.resume().then(schedule).catch(sync);
   };
   function tone(note, time, length, volume, wave, drop = false) {
@@ -67,18 +97,21 @@ if (AudioEngine) {
     if(ctx.currentTime>=changeAt){selector.selectedIndex=index;changeAt=Infinity}
     next = Math.max(next, ctx.currentTime + 0.04);
     while (next < ctx.currentTime + 1.5) {
-      const {tune,bass,step,voice,volume}=tracks[index];
+      const {tune,bass,step,voice,volume}=indoors?reel:tracks[index];
       master.gain.setTargetAtTime(volume,next,.04);
       const root = bass[bar];
       [...tune[bar].replace(' ', '')].forEach((key, i) => {
         const t = next + i * step;
         if (key !== '-') {
           tone(notes[key] + 12, t, step*2.27, 0.31, voice);
-          tone(notes[key], t, 0.26, 0.24, 'triangle');
+          if(indoors){
+            tone(notes[key],t,.32,.34,'sine');
+            if(i%3===2)tone(root+24,t,.09,.19,'square');
+          }else tone(notes[key], t, 0.26, 0.24, 'triangle');
         }
         if (i % 3 === 0) {
           tone(root + (i ? 7 : 0), t, 0.45, 0.52, 'triangle');
-          if(index!==3) tone(0, t, 0.18, i ? 0.3 : 0.55, 'sine', true);
+          if(indoors||index!==3) tone(0, t, 0.18, i ? 0.3 : 0.55, 'sine', true);
         } else {
           tone(root + 19, t, 0.14, 0.14, 'triangle');
           tone(root + 24, t, 0.15, 0.1, 'triangle');
@@ -86,7 +119,7 @@ if (AudioEngine) {
       });
       next += 6 * step;
       bar = (bar + 1) % tune.length;
-      if(!bar){
+      if(!bar&&!indoors){
         index=(index+1)%tracks.length;
         changeAt=next;
       }
