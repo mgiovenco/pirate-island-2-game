@@ -991,10 +991,10 @@ function interact(){
   if(!live||paused)return;
   if(victory){victory=false;resetInput();tell('Keep exploring, Captain!');return}
   if(inBar){
-    hero.y=town.y-50;inBar=false;window.portMusic?.(null);resetInput();tell('Back to the docks!');return;
+    hero.y=town.y-50;inBar=false;window.locationMusic?.(null);resetInput();tell('Back to the docks!');return;
   }
   if(atBar()){
-    tavernCrowd();inBar=true;window.portMusic?.('ruby');healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
+    tavernCrowd();inBar=true;window.locationMusic?.('ruby');healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
   }
   const wreck=salvage();
   if(wreck){
@@ -1016,7 +1016,7 @@ function interact(){
     Object.assign(ship,{x:pier.x,y:plaza(768,1002).y+shipMargin,angle:Math.PI/2});
     Object.assign(hero,pier,{island:plunder});
     landing={...pier};aboard=false;cooldown=0;venom=0;
-    window.portMusic?.('plunder');
+    window.locationMusic?.('plunder');
     tell('Port Plunder · Head north to the gold fountain!');
     return;
   }
@@ -1041,13 +1041,15 @@ function interact(){
     if(radius(ship,island)>1.28){tell('Sail closer to the beach!');return}
     Object.assign(hero,offset(ship,island,-74),{island}); inland(hero);
     landing={x:hero.x,y:hero.y};
-    aboard=false; safe=time+2; cooldown=0; tell(exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    aboard=false; safe=time+2; cooldown=0;
+    if(exploring())window.locationMusic?.(island===refuge?'falls':'snow');
+    tell(exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Climb to the center. Dodge the lava!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(exploring()&&!canBoard()){
     tell(wildlifeClue());
   } else if(near()){
     tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
-    if(visiting())window.portMusic?.(null);
+    if(visiting()||exploring())window.locationMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');

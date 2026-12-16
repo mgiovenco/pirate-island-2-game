@@ -52,9 +52,51 @@ if (AudioEngine) {
     bass:[38,38,36,36,38,41,33,38,38,41,36,36,38,34,33,38],
     step:.138,voice:'triangle',volume:.25
   };
+  // Steel-pan syncopation in F, with short offbeat chords and a hand drum.
+  const canopy={
+    name:'Canopy Calypso',step:.205,volume:.28,
+    tune:['A-c-d-cA','G-EC--EG','A-F-d-c-','B-AG--FG',
+          'Ac-d-f-e','d-cA--FA','G-B-A-GE','F---C-FA',
+          'c-f-gedc','A-c-e-cA','B-d-f-dB','G--Ac-GE',
+          'Ac-d-f-c','d-B-G-FD','EG-c-d-G','F--A-F--'],
+    bass:[41,36,38,34,41,38,36,41,41,33,34,36,41,34,36,41]
+  };
+  // A slow 6/8 music box with glassy bell overtones and rolling fifths.
+  const snowfall={
+    name:'Snowcap Bells',step:.285,volume:.31,
+    tune:['d--A-F','c--G-E','B-A-F-','A-----',
+          'f--e-d','c--A-F','G-A-B-','A-----',
+          'a--f-d','g--e-c','f-ed-A','B-----',
+          'G--B-d','A-F-E-','D--A-^','d-----'],
+    bass:[38,36,34,41,38,41,31,33,38,36,41,34,31,33,38,38]
+  };
+  const themes={ruby:{...reel,name:'Port Ruby Reel'},plunder:{...shanty,name:'Plunder Jig'},
+    falls:canopy,snow:snowfall};
+  function islandBeat(theme,key,root,t,i){
+    if(theme===canopy){
+      if(key!=='-'){
+        tone(notes[key]+12,t,.46,.34,'sine');
+        tone(notes[key]+24,t,.12,.13,'triangle');
+        tone(notes[key],t,.25,.16,'sine');
+      }
+      if(i===0||i===3||i===6)tone(root+(i===3?7:0),t,.42,.46,'triangle');
+      if(i===0||i===4)tone(0,t,.14,.29,'sine',true);
+      if(i%2){
+        const third=root===38||root===33?3:4;
+        for(const offset of [12+third,19,24])tone(root+offset,t,.115,.105,'triangle');
+      }
+    }else{
+      if(key!=='-'){
+        tone(notes[key]+12,t,1.52,.24,'sine');
+        tone(notes[key]+24,t,.66,.075,'sine');
+        tone(notes[key]+31,t,.22,.035,'sine');
+      }
+      tone(root+[0,7,12,19,12,7][i],t,1.3,i===0?.34:.15,'sine');
+    }
+  }
   const selector=document.querySelector('#track');
-  const tavernOption=new Option('Port Ruby Reel');
-  let indoors=null;
+  const themeOption=new Option();
+  let theme=null;
   let index=0, changeAt=Infinity;
   const voices=new Set();
   function resetPhrase(){
@@ -63,20 +105,21 @@ if (AudioEngine) {
     master.gain.cancelScheduledValues(ctx.currentTime);
     next=bar=0; changeAt=Infinity;
   }
-  window.portMusic=enter=>{
-    if(indoors===enter)return;
+  window.locationMusic=place=>{
+    const selected=themes[place]||null;
+    if(theme===selected)return;
     resetPhrase();
-    indoors=enter;
-    if(enter){
-      index=selector.selectedIndex;
-      tavernOption.text=enter==='plunder'?'Plunder Jig':'Port Ruby Reel';
-      selector.add(tavernOption);
-      tavernOption.selected=true;
+    if(!theme)index=selector.selectedIndex;
+    theme=selected;
+    if(theme){
+      themeOption.text=theme.name;
+      selector.add(themeOption);
+      themeOption.selected=true;
     }else{
-      tavernOption.remove();
+      themeOption.remove();
       selector.selectedIndex=index;
     }
-    selector.disabled=!!enter;
+    selector.disabled=!!theme;
     schedule();
   };
   selector.onchange=()=>{
@@ -107,29 +150,31 @@ if (AudioEngine) {
     if(ctx.currentTime>=changeAt){selector.selectedIndex=index;changeAt=Infinity}
     next = Math.max(next, ctx.currentTime + 0.04);
     while (next < ctx.currentTime + 1.5) {
-      const {tune,bass,step,voice,volume}=indoors==='plunder'?shanty:indoors?reel:tracks[index];
+      const {tune,bass,step,voice,volume}=theme||tracks[index];
       master.gain.setTargetAtTime(volume,next,.04);
       const root = bass[bar];
-      [...tune[bar].replace(' ', '')].forEach((key, i) => {
+      const beats=tune[bar].replace(' ', '');
+      [...beats].forEach((key, i) => {
         const t = next + i * step;
+        if(theme===canopy||theme===snowfall)return islandBeat(theme,key,root,t,i);
         if (key !== '-') {
           tone(notes[key] + 12, t, step*2.27, 0.31, voice);
-          if(indoors){
+          if(theme){
             tone(notes[key],t,.32,.34,'sine');
             if(i%3===2)tone(root+24,t,.09,.19,'square');
           }else tone(notes[key], t, 0.26, 0.24, 'triangle');
         }
         if (i % 3 === 0) {
           tone(root + (i ? 7 : 0), t, 0.45, 0.52, 'triangle');
-          if(indoors||index!==3) tone(0, t, 0.18, i ? 0.3 : 0.55, 'sine', true);
+          if(theme||index!==3) tone(0, t, 0.18, i ? 0.3 : 0.55, 'sine', true);
         } else {
           tone(root + 19, t, 0.14, 0.14, 'triangle');
           tone(root + 24, t, 0.15, 0.1, 'triangle');
         }
       });
-      next += 6 * step;
+      next += beats.length * step;
       bar = (bar + 1) % tune.length;
-      if(!bar&&!indoors){
+      if(!bar&&!theme){
         index=(index+1)%tracks.length;
         changeAt=next;
       }
