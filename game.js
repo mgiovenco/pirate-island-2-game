@@ -231,7 +231,7 @@ const residents=[
   [9,286,738,142,66,.48],[9,200,378,120,50,.49],
   [10,1322,522,123,59,.67],[10,866,877,109,61,.51]
 ].map(([id,x,y,h,range=0,speed=0],j)=>({id,x,y,h,range,speed,j}));
-// The music stone uses game time so the whole celebration pauses together.
+// The smiling stone uses game time so the whole celebration pauses together.
 let danceStart=-Infinity;
 const atStone=()=>!aboard&&hero.island===refuge&&dist(hero,refuge)<122;
 const celebrating=()=>time-danceStart<14;
@@ -248,18 +248,37 @@ function drawStone(){
   // A flush, foreshortened ring of worn stones in the grass.
   c.save();c.translate(refuge.x,refuge.y);c.scale(1,.68);
   circle(0,2,54,'#52613199');
-  circle(0,0,51,'#545943');
-  const stones=['#a49f80','#8f9472','#bbb18b','#999878'];
+  circle(0,0,46,'#555a40');
+  const stones=['#aaa17c','#838965','#b4ab86','#959574'];
   for(let i=0;i<10;i++){
-    const a=i*tau/10+.16;
-    c.beginPath();c.arc(0,0,48+i%3,a,a+.58);
-    c.arc(0,0,34,a+.58,a,true);c.closePath();
-    c.fillStyle=stones[i%stones.length];c.fill();
+    c.save();c.rotate(i*tau/10+.16);
+    const r=48+i%3;
+    c.beginPath();c.moveTo(34,1);c.lineTo(r-3,0);
+    c.lineTo(r,5);c.lineTo(r-2,15);
+    c.lineTo(i%3===0?34:39,26);c.lineTo(28,18);
+    c.closePath();c.fillStyle=stones[i%stones.length];c.fill();
+    c.restore();
   }
-  circle(0,0,31,'#aba88a');
-  c.textAlign='center';c.font='bold 52px Georgia';
-  c.fillStyle='#d4ccaa';c.fillText('♪',0,20);
-  c.fillStyle=celebrating()?'#817044':'#626650';c.fillText('♪',0,17);
+  circle(0,0,31,'#b3aa87');
+  // Fixed pits, hairline fractures and moss around the broken rim.
+  for(let i=0;i<42;i++){
+    const r=23+i*7%25;
+    circle(r*Math.cos(i*2.4),r*Math.sin(i*2.4),1+i%3*.6,i%2?'#514b344d':'#ebe0b955');
+  }
+  c.strokeStyle='#615c46';c.lineWidth=2.5;
+  c.beginPath();c.moveTo(-36,-26);c.lineTo(-21,-22);c.lineTo(-22,-15);c.lineTo(-17,-13);
+  c.moveTo(33,28);c.lineTo(23,24);c.lineTo(24,17);c.stroke();
+  for(const [x,y] of [[-42,12],[19,-40],[31,36]]){
+    circle(x,y,9,'#647036');circle(x-6,y-4,6,'#82933b');circle(x+5,y+2,4,'#a3af52');
+  }
+  // A pale lower lip makes the smile look carved into the stone.
+  c.lineCap='round';c.lineWidth=5;
+  for(const dy of [3,0]){
+    const ink=dy?'#dacfaa':celebrating()?'#886331':'#50553e';
+    for(const x of [-11,11])circle(x,-8+dy,4.3,ink);
+    c.strokeStyle=ink;c.beginPath();c.moveTo(-16,5+dy);
+    c.bezierCurveTo(-10,21+dy,10,21+dy,16,5+dy);c.stroke();
+  }
   c.restore();
 }
 function drawFestival(){
@@ -1702,7 +1721,7 @@ function draw(){
   $('attack').hidden=inTown()||exploring();
   const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':
-    label==='Dance'?'Press E or tap Dance at the music stone!':time<until?flash:
+    label==='Dance'?'Press E or tap Dance at the smiling stone!':time<until?flash:
     !aboard&&hero.island===volcano&&near()?'Press X or tap Dig!':
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge lava and flashing barrels!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
