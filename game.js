@@ -18,7 +18,7 @@ const islands=[
 const jungle=islands[5], town=islands[6];
 let inBar=false;
 const doorway={x:town.x,y:town.y-185};
-const inTown=()=>!aboard&&hero.island===town;
+const inTown=()=>!aboard&&(hero.island===town||hero.island===plunder);
 const atBar=()=>inTown()&&dist(hero,doorway)<118;
 const dock={x:town.x,y:town.y+355};
 const nearPort=()=>aboard&&radius(ship,town)<1.29;
@@ -51,8 +51,95 @@ const contours=[
 ];
 const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
 const volcano={x:16800,y:4930,size:2.85,name:'Mount Cinder'};
-islands.push(tiny,volcano);
+// Plaza coordinates match the town painting. The pier opens onto the south promenade.
+const portArt=new Image(),localsArt=new Image();
+portArt.src='plunder.png';localsArt.src='locals.png';
+const plunder={name:'Port Plunder',x:16800,y:8500,size:1.65};
+function plaza(x,y){
+  return {x:plunder.x+(x-768)*plunder.size,y:plunder.y+(y-487)*plunder.size};
+}
+const pier=plaza(768,929);
+const visiting=()=>!aboard&&hero.island===plunder;
+const nearPlunder=()=>aboard&&radius(ship,plunder)<1.29;
+function stayInPlaza(p){
+  let x=(p.x-plunder.x)/plunder.size+768;
+  let y=(p.y-plunder.y)/plunder.size+487;
+  if(y>734&&Math.abs(x-768)>45)y=734;
+  x=limit(x,252,1270);y=limit(y,248,950);
+  const dx=(x-768)/183,dy=(y-415)/130,d=Math.hypot(dx,dy);
+  if(d<1){x=768+183*dx/(d||1);y=415+130*dy/(d||1)}
+  Object.assign(p,plaza(x,y));
+}
+function drawPlunder(){
+  if(Math.abs(plunder.x-cx-W/2)>2450||Math.abs(plunder.y-cy-H/2)>1750)return;
+  const origin=plaza(0,0),t=time;
+  c.save();c.translate(origin.x,origin.y);c.scale(plunder.size,plunder.size);
+  function actor(img,crop,x,y,h,flip,tilt,bob){
+    const w=h*crop[2]/crop[3];
+    c.save();c.translate(x,y);c.scale(flip,1);
+    c.fillStyle='#58190755';c.beginPath();c.ellipse(0,0,w*.4,8,0,0,tau);c.fill();
+    c.translate(0,bob);c.rotate(tilt);c.drawImage(img,...crop,-w/2,-h,w,h);c.restore();
+  }
+  const cast=[[20,0,609,618],[660,0,594,618],[0,624,650,630],[667,621,587,633]];
+  const beat=t*7.6;
+  for(const [x,y] of [[162,90],[348,111]]){
+    for(let j=0;j<12;j++){
+      const f=(t*.75+j/12)%1;
+      c.globalAlpha=1-f;
+      circle(x+19*Math.sin(j*12)+f*40,y-120*f,2+3*(1-f),j%2?'#fff793':'#ff7325');
+    }
+  }
+  c.globalAlpha=1;
+  for(let j=0;j<9;j++){
+    const f=(t*.83+j/9)%1;
+    circle(767+Math.sin(j*4)*82*f,341-186*f*(1-f),3.5,'#fffb92');
+  }
+  // Loot runs, a tipsy toast and a caravan on the quay.
+  // A round table for the sailor's jig.
+  c.fillStyle='#683019';
+  for(const x of [905,989])c.fillRect(x,604,13,46);
+  c.strokeStyle='#4c2316';c.lineWidth=5;
+  for(const y of [614,603]){
+    c.beginPath();c.ellipse(948,y,85,25,0,0,tau);
+    c.fillStyle=y===614?'#9f4c1e':'#f09a42';c.fill();c.stroke();
+  }
+  c.strokeStyle='#ae5928';c.lineWidth=2;
+  for(const y of [-16,-6,6,16]){
+    const span=Math.abs(y)>10?59:78;
+    c.beginPath();c.moveTo(948-span,603+y);c.lineTo(948+span,603+y);c.stroke();
+  }
+  c.strokeStyle='#4c2316';c.lineWidth=4;
+  for(const side of [-1,1]){
+    const a=t*1.1+side;
+    actor(localsArt,cast[0],768+side*374+125*Math.sin(a),319,91,Math.sign(Math.cos(a))||1,.09*Math.sin(beat),-10*Math.abs(Math.sin(beat)));
+    actor(localsArt,cast[1],768+side*448+21*Math.sin(a),503,114,-side,.24*Math.sin(a*2),0);
+    actor(castArt,side<0?[730,53,437,590]:[66,652,501,602],768+side*180+32*Math.cos(beat/2),side<0?627:600,107,-side,.2*Math.sin(beat),-19*Math.abs(Math.sin(beat)));
+  }
+  actor(localsArt,cast[3],454,571,110,1,.09*Math.sin(beat),-5*Math.abs(Math.sin(beat)));
+  c.font='bold 29px Georgia';c.fillStyle='#512453';c.fillText('♫',493,459+8*Math.sin(beat));
+  actor(localsArt,cast[2],768+434*Math.sin(t*.39),725,119,Math.cos(t*.39)>0?1:-1,.045*Math.sin(beat),-4*Math.abs(Math.sin(beat)));
+  // A napping sailor and three chickens darting around the square.
+  c.drawImage(castArt,601,728,653,491,979,389+2*Math.sin(t*2),135,101);
+  c.fillStyle='#a85425';c.beginPath();c.roundRect(997,451,94,77,18);c.fill();c.stroke();
+  c.fillStyle='#76381b';
+  for(const x of [1019,1044,1069])c.fillRect(x,456,4,65);
+  for(const y of [451,506]){
+    c.fillStyle='#ffbb47';c.fillRect(996,y,96,11);c.strokeRect(996,y,96,11);
+    c.fillStyle='#72401b';
+  }
+  for(let j=0;j<3;j++){
+    const a=t*1.5+j*.34;
+    c.save();c.translate(888+208*Math.sin(a),590+32*Math.cos(a*2)+j*22-6*Math.abs(Math.sin(beat)));
+    c.scale(Math.cos(a)>0?1:-1,1);
+    circle(-13,-3,7,'#98491e');circle(0,0,12,'#ffebbc');circle(0,-2,9,'#fffef2');
+    circle(10,-18,5,'#db3016');circle(17,-9,4,'#f37718');circle(10,-10,7,'#fff');circle(12,-11,2,'#332014');
+    c.restore();
+  }
+  c.restore();
+}
+islands.push(tiny,volcano,plunder);
 contours.push([[8,255],[80,105],[235,36],[385,15],[574,35],[681,93],[753,236],[734,342],[639,432],[410,488],[252,478],[103,433],[20,350]]);
+contours.push([[16,90],[62,38],[375,10],[716,23],[754,130],[752,355],[729,418],[416,418],[416,501],[352,501],[352,418],[31,418],[10,342]]);
 function local(i,x,y){return {x:i.x+(x-384)*2*i.size,y:i.y+(y-243.5)*2*i.size}}
 for(const [j,i] of islands.entries()){
   const points=contours[j].map(([x,y])=>local(i,x,y));
@@ -107,6 +194,7 @@ function closest(p){
 }
 function inland(p){
   const i=p.island;
+  if(i===plunder)return stayInPlaza(p);
   if(i===town){
     p.y=limit(p.y,town.y-202,town.y+380);
     const width=p.y>town.y+72?44:p.y<town.y-90?188:240;
@@ -243,7 +331,7 @@ function beginVoyage(){
   jewels=[];eruption=[];
   admiral={island:volcano,x:volcano.x,y:volcano.y,boss:true,admiral:true,life:32,ready:0,angle:0};
   enemies.push(admiral);
-  spawnOrder=islands.filter(i=>i!==town&&i!==tiny&&i!==volcano);
+  spawnOrder=islands.filter(i=>i!==plunder&&i!==town&&i!==tiny&&i!==volcano);
   for(let k=spawnOrder.length-1;k>0;k--){
     const j=Math.floor(random(k+1));
     [spawnOrder[k],spawnOrder[j]]=[spawnOrder[j],spawnOrder[k]];
@@ -566,7 +654,7 @@ function drawReefs(){
     if(r.kind===3&&!r.used)marker(r,'+','#198259');
   }
 }
-function canBoard(){if(inTown())return dist(hero,dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
+function canBoard(){if(inTown())return dist(hero,visiting()?pier:dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
 function dig(){
   if(!live||paused||victory||aboard||inBar||inTown())return;
   const m=near();
@@ -598,14 +686,25 @@ function interact(){
   if(!live||paused)return;
   if(victory){victory=false;resetInput();tell('Keep exploring, Captain!');return}
   if(inBar){
-    hero.y=town.y-50;inBar=false;window.tavernMusic?.(false);resetInput();tell('Back to the docks!');return;
+    hero.y=town.y-50;inBar=false;window.portMusic?.(null);resetInput();tell('Back to the docks!');return;
   }
   if(atBar()){
-    tavernCrowd();inBar=true;window.tavernMusic?.(true);healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
+    tavernCrowd();inBar=true;window.portMusic?.('ruby');healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
   }
   const wreck=salvage();
   if(wreck){
     hull=10;wreck.used=true;burst(ship,'#90ffdd');tell('Salvaged planks! Hull fully repaired.');return;
+  }
+  if(nearPlunder()){
+    Object.assign(ship,plaza(768,1112),{angle:Math.PI/2});
+    Object.assign(hero,pier,{island:plunder});
+    landing={...pier};aboard=false;cooldown=0;venom=0;
+    window.portMusic?.('plunder');
+    tell('Port Plunder · Head north to the gold fountain!');
+    return;
+  }
+  if(visiting()&&!canBoard()){
+    tell('Return to the anchor on the southern pier.');return;
   }
   if(nearPort()){
     Object.assign(ship,{x:town.x,y:town.y+560,angle:0});
@@ -629,6 +728,7 @@ function interact(){
   } else if(near()){
     tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
+    if(visiting())window.portMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');
@@ -789,7 +889,9 @@ function update(dt){
   }
   if(mag>.13){
     const step=dt*(aboard?510:310)/Math.max(1,mag);
+    const onPier=visiting()&&p.y>plaza(768,734).y;
     p.x+=x*step;p.y+=y*step;
+    if(onPier)p.x=limit(p.x,plunder.x-70,plunder.x+70);
     if(aboard){
       ship.angle=Math.atan2(y,x);
       keepAtSea(ship,90);
@@ -842,6 +944,11 @@ function paintMap(island,id){
   const cell=sheet===regions?id-1:[0,5,6,7].indexOf(id);
   const trim=sheet===coasts&&cell<2?28:0;
   g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
+  if(island===plunder){
+    // The lighthouse and pier reach the very edge of this painting.
+    g.drawImage(portArt,192,128,1536,1024);
+    return;
+  }
   if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
   else g.drawImage(sheet,cell%2*768,cell>1?512:0,768,512-trim,192,128,1536,1024-2*trim);
   // Blend the map edges into the open sea.
@@ -915,7 +1022,7 @@ function swim(){
 }
 const glints=Array.from({length:4300},()=>[random(worldW),random(worldH),random(tau)]);
 function ocean(){
-  const p=inTown()?town:aboard?ship:hero;
+  const p=inTown()&&!visiting()?town:aboard?ship:hero;
   cx=limit(p.x-W/2,0,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
   c.setTransform(.8,0,0,.8,-cx*.8,-cy*.8);
   c.fillStyle='#057dd7';c.fillRect(cx,cy,W,H);
@@ -940,6 +1047,9 @@ function chart(){
   c.beginPath();c.roundRect(1582,22,314,222,22);c.fill();c.stroke();
   for(const island of islands){
     const x=1599+island.x*282/worldW,y=32+island.y*164/worldH;
+    if(island===plunder){
+      circle(x,y,18,'#9138ca');c.fillStyle='#fff';c.font='bold 25px Georgia';c.fillText('⚓',x-13,y+8);continue;
+    }
     if(island===town){
       circle(x,y,20,'#b92138');c.fillStyle='#fff';c.font='bold 29px Georgia';c.fillText('♥',x-13,y+10);continue;
     }
@@ -966,7 +1076,7 @@ function chart(){
   const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
   circle(x,y,12,'white');circle(x,y,8,'#da2438');
   c.textAlign='center';c.fillStyle='#fff3d1';c.font='bold 29px Georgia';
-  c.fillText(radius(p,i)>1.65?regionName(p):i===town||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
+  c.fillText(radius(p,i)>1.65?regionName(p):i===town||i===plunder||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
   c.textAlign='left';
 }
 function draw(){
@@ -980,8 +1090,9 @@ function draw(){
     c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
-  drawSummit();drawThreats();vessel();
-  if(inTown()){
+  drawPlunder();drawSummit();drawThreats();vessel();
+  if(visiting())marker(pier,'⚓','#9138ca');
+  else if(inTown()){
     marker(doorway,'♥','#c52145');marker(dock,'⚓','#075682');
   }
   for(const e of enemies){
@@ -1033,14 +1144,16 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':inTown()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':time<until?flash:
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge the orange circles!':
+    visiting()?(canBoard()?'Press E to board your ship':'Port Plunder · Ship at the south pier ↓'):
+    nearPlunder()?'Dock at Port Plunder · E':
     heldGems+delivered===5&&heldGems>0?'Dock at Port Ruby ♥ to win!':
     inTown()?'♥ Tavern to the north · ⚓ Ship to the south':nearPort()?'Dock at Port Ruby for free healing!':
     aboard&&dist(ship,vortex)<620?'Sail away from the spiral!':
     jewels.length&&aboard?'Green jewel at '+jewels[0].island.name+' · Walk over it!':
-    aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'♥ Port Ruby on the map · Look for shipwrecks':
+    aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'Purple anchor · Port Plunder in the southeast':
     aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
     near()?'Press X or tap Dig!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
   function show(id,value){if($(id).textContent!==value)$(id).textContent=value}
@@ -1098,7 +1211,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([cardPlayers.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([portArt.decode(),localsArt.decode(),cardPlayers.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{

@@ -43,9 +43,18 @@ if (AudioEngine) {
     bass:[36,43,45,41,36,41,43,36,36,43,45,41,36,41,43,36],
     step:.154,voice:'triangle',volume:.26
   };
+  // A faster call and response for Port Plunder's street band.
+  const shanty={
+    tune:['DDA d-A','FGA F-D','CCG c-G','EGc BAG',
+          'DFA dAd','fed cAF','GAG E^A','d-A D--',
+          'aaa fed','cdc AGF','GGG cde','dcB AGF',
+          'D-F A-d','fef dAF','EGA ^AE','d-d d--'],
+    bass:[38,38,36,36,38,41,33,38,38,41,36,36,38,34,33,38],
+    step:.138,voice:'triangle',volume:.25
+  };
   const selector=document.querySelector('#track');
   const tavernOption=new Option('Port Ruby Reel');
-  let indoors=false;
+  let indoors=null;
   let index=0, changeAt=Infinity;
   const voices=new Set();
   function resetPhrase(){
@@ -54,19 +63,20 @@ if (AudioEngine) {
     master.gain.cancelScheduledValues(ctx.currentTime);
     next=bar=0; changeAt=Infinity;
   }
-  window.tavernMusic=enter=>{
+  window.portMusic=enter=>{
     if(indoors===enter)return;
     resetPhrase();
     indoors=enter;
     if(enter){
       index=selector.selectedIndex;
+      tavernOption.text=enter==='plunder'?'Plunder Jig':'Port Ruby Reel';
       selector.add(tavernOption);
       tavernOption.selected=true;
     }else{
       tavernOption.remove();
       selector.selectedIndex=index;
     }
-    selector.disabled=enter;
+    selector.disabled=!!enter;
     schedule();
   };
   selector.onchange=()=>{
@@ -97,7 +107,7 @@ if (AudioEngine) {
     if(ctx.currentTime>=changeAt){selector.selectedIndex=index;changeAt=Infinity}
     next = Math.max(next, ctx.currentTime + 0.04);
     while (next < ctx.currentTime + 1.5) {
-      const {tune,bass,step,voice,volume}=indoors?reel:tracks[index];
+      const {tune,bass,step,voice,volume}=indoors==='plunder'?shanty:indoors?reel:tracks[index];
       master.gain.setTargetAtTime(volume,next,.04);
       const root = bass[bar];
       [...tune[bar].replace(' ', '')].forEach((key, i) => {
