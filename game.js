@@ -10,7 +10,7 @@ const beasts=new Image(),galleon=new Image();
 beasts.src='beasts.png';galleon.src='galleon.png';
 const reefs=new Image(),barArt=new Image();
 reefs.src='reefs.png';barArt.src='inn.png';
-const worldW=19300,worldH=12400;
+const worldW=19300,worldH=13900;
 const islands=[
   [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],[5370,730,'Frost Keep'],
   [9320,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1550,11100,'Crystal Rift',1.42]
@@ -44,7 +44,7 @@ const contours=[
   [[17,420],[93,282],[164,271],[236,218],[235,177],[310,120],[354,57],[414,61],[514,194],[564,193],[566,250],[665,301],[742,433],[609,414],[515,430],[391,491],[169,423],[72,449],[91,414]],
   [[46,125],[181,94],[264,165],[335,156],[273,89],[387,21],[494,86],[450,155],[484,168],[579,121],[724,108],[643,165],[655,205],[507,207],[475,245],[640,308],[710,401],[596,404],[483,299],[425,309],[453,384],[391,481],[283,399],[347,319],[304,288],[205,382],[167,334],[47,379],[135,270],[196,279],[269,235],[214,185],[156,215],[151,165],[97,185]],
 
- [[19,234],[150,227],[60,106],[56,79],[276,161],[285,78],[331,101],[391,12],[451,106],[501,75],[477,175],[706,100],[637,219],[749,224],[664,295],[548,318],[669,427],[408,370],[310,473],[346,374],[67,401],[189,311]],
+ [[17,233],[72,216],[120,232],[152,213],[89,162],[101,145],[40,83],[62,66],[166,112],[203,95],[272,158],[284,59],[316,87],[346,39],[390,12],[433,35],[463,92],[505,63],[474,174],[529,159],[575,111],[614,135],[704,98],[676,164],[646,204],[707,243],[751,223],[700,270],[630,300],[551,312],[613,384],[688,434],[515,408],[413,371],[378,404],[358,467],[305,484],[353,403],[340,372],[235,421],[260,372],[54,408],[190,309],[90,290]],
  [[95,83],[660,83],[674,287],[420,302],[420,465],[354,465],[354,300],[95,296]],
  [[95,473],[267,302],[134,311],[290,175],[129,180],[394,46],[664,9],[535,135],[705,131],[484,255],[533,287]],
  [[464,402],[573,345],[643,334],[656,380],[594,414],[500,449],[514,424]]
@@ -721,8 +721,9 @@ function drawGuests(){
 }
 const ghostArt=new Image();
 ghostArt.src='mariner.png';
-const patrol=[[16540,10560],[18530,10560],[18530,11410],[16540,11410],
-  [16540,10560],[15100,10560],[15100,11410],[16540,11410]];
+const soundNorth=10890;
+const patrol=[[16540,870],[18530,870],[18530,1720],[16540,1720],
+  [16540,870],[15100,870],[15100,1720],[16540,1720]].map(([x,y])=>[x,soundNorth+y]);
 let haunted=false;
 function updateMariner(m,dt){
   const [x,y]=patrol[m.leg];
@@ -733,7 +734,7 @@ function updateMariner(m,dt){
   const a=Math.atan2(goal.y-m.y,goal.x-m.x);
   const speed=hunting?limit((d-520)*.65,-145,175):132;
   m.x=limit(m.x+dt*speed*Math.cos(a),15100,19000);
-  m.y=limit(m.y+dt*speed*Math.sin(a),10050,12000);
+  m.y=limit(m.y+dt*speed*Math.sin(a),soundNorth+360,soundNorth+2310);
   if(Math.abs(Math.cos(a))>.05)m.face=Math.sign(Math.cos(a));
   if(!hunting&&dist(m,goal)<8)m.leg=(m.leg+1)%patrol.length;
   if(!hunting||d>980){m.reload=1.8;return}
@@ -857,7 +858,7 @@ function hunt(){
       inland(foe);enemies.push(foe);
     }
   });
-  marks.push(...[[-1040,0],[1000,0],[0,0]].map(([x,y])=>({
+  marks.push(...[[-1230,212],[1190,155],[0,0]].map(([x,y])=>({
     island:jungle,x:jungle.x+x,y:jungle.y+y,guarded:x===0,found:false
   })));
   for(let i=0;i<14;i++){
@@ -893,11 +894,11 @@ const rocks=[
 const wreckArt=new Image();
 wreckArt.src='wrecks.png';
 const graveyard=[
-  [15500,10140,0,530],[16540,10040,3,400],[17560,10200,1,470],[18580,10080,2,560],
-  [16030,10940,2,510],[17040,11040,0,610],[18090,10940,3,430],
-  [15460,11760,1,480],[16530,11810,3,380],[17590,11800,2,540],[18610,11700,0,445]
-].map(([x,y,frame,w])=>({x,y,frame,w,kind:3}));
-const inGraveyard=p=>p.x>14900&&p.y>9690;
+  [15500,450,0,530],[16540,350,3,400],[17560,510,1,470],[18580,390,2,560],
+  [16030,1250,2,510],[17040,1350,0,610],[18090,1250,3,430],
+  [15460,2070,1,480],[16530,2120,3,380],[17590,2110,2,540],[18610,2010,0,445]
+].map(([x,y,frame,w])=>({x,y:soundNorth+y,frame,w,kind:3}));
+const inGraveyard=p=>p.x>14900&&p.y>soundNorth;
 rocks.push(...graveyard);
 const shoals=rocks.flatMap(r=>r.kind===1?
   [-1,1].map(d=>({x:r.x+d*r.w*.31,y:r.y,r:158})):
@@ -995,7 +996,7 @@ function drawReefs(){
       const w=r.w,h=w/2;
       c.save();c.translate(r.x,r.y);
       c.fillStyle='#00324c66';c.beginPath();c.ellipse(0,0,w*.49,h*.45,0,0,tau);c.fill();
-      c.scale(r.y>11500?-1:1,1);
+      c.scale(r.y>soundNorth+1810?-1:1,1);
       c.drawImage(wreckArt,r.frame%2*887,r.frame<2?0:448,887,439,-w/2,-h*.73,w,h);
       c.restore();
       if(r.frame===3&&!r.used)marker(r,'+','#198259');
@@ -1325,31 +1326,8 @@ function update(dt){
 }
 
 // Extend the ocean beyond the painted map so the entire coast is navigable.
-// Fang Isle is drawn at 2.4x the usual scale. Restore local contrast once
-// on its cached painting, leaving the source atlas and other islands alone.
-function sharpenJungle(g){
-  const x=192,y=128,w=1536,h=968;
-  if(!('filter' in g))return;
-  let detail;
-  try{detail=g.getImageData(x,y,w,h)}
-  catch(error){
-    // Some browsers restrict pixel reads when opening index.html from disk.
-    if(error.name==='SecurityError')return;
-    throw error;
-  }
-  g.save();
-  g.filter='blur(2px)';
-  g.drawImage(g.canvas,0,0);
-  g.restore();
-  const soft=g.getImageData(x,y,w,h).data;
-  const pixels=detail.data;
-  for(let i=0;i<pixels.length;i+=4){
-    for(let channel=i;channel<i+3;channel++){
-      pixels[channel]+=limit(1.1*(pixels[channel]-soft[channel]),-32,32);
-    }
-  }
-  g.putImageData(detail,x,y);
-}
+const fangArt=new Image();
+fangArt.src='fang.png';
 function paintMap(island,id){
   if(island.scenery)return;
   const map=document.createElement('canvas');map.width=W;map.height=H;
@@ -1357,7 +1335,7 @@ function paintMap(island,id){
   const g=map.getContext('2d');
   const sheet=id===1||id===2?regions:coasts;
   const cell=sheet===regions?id-1:[islands[0],jungle,town,crystal].indexOf(island);
-  const trim=sheet===coasts&&cell<2?28:0;
+  const trim=island===islands[0]?28:0;
   g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
   if(island===glacier){g.drawImage(iceArt,192,128,1536,1024);return}
   if(island===refuge){g.drawImage(falls,192,128,1536,1024);return}
@@ -1367,15 +1345,18 @@ function paintMap(island,id){
     g.drawImage(portArt,192,128,1536,1024);
     return;
   }
-  if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
+  if(island===jungle)g.drawImage(fangArt,192,128,1536,1024);
+  else if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
   else g.drawImage(sheet,cell%2*768,cell>1?512:0,768,512-trim,192,128,1536,1024-2*trim);
-  if(island===jungle)sharpenJungle(g);
   // Blend the map edges into the open sea.
   const water='#057dd7';
   g.fillStyle=water;
   g.fillRect(0,0,W,128);g.fillRect(0,H-128,W,128);
   g.fillRect(0,128,192,1024);g.fillRect(W-192,128,192,1024);
-  for(const [x,y,u,v] of [[192,0,255,0],[W-192,0,W-255,0],[0,128,0,144],[0,H-128-2*trim,0,H-206-2*trim]]){
+  const sideFade=island===jungle?20:63;
+  const bottomFade=island===jungle?32:78;
+  const bottom=H-128-2*trim;
+  for(const [x,y,u,v] of [[192,0,192+sideFade,0],[W-192,0,W-192-sideFade,0],[0,128,0,144],[0,bottom,0,bottom-bottomFade]]){
     const fade=g.createLinearGradient(x,y,u,v);
     fade.addColorStop(0,water);fade.addColorStop(1,water+'00');
     g.fillStyle=fade;g.fillRect(0,0,W,H);
@@ -1671,7 +1652,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),relicArt.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
