@@ -244,33 +244,22 @@ function ringPosition(a){
   return {x:refuge.x+(inner?330:610)*Math.cos(angle),
           y:refuge.y+(inner?225:391)*Math.sin(angle)};
 }
-const shrineArt=new Image();
-shrineArt.src='shrine.png';
-// Weather the inset once, keeping the moss and vines around it green.
-const shrine=document.createElement('canvas');
-function prepareShrine(){
-  shrine.width=shrine.height=320;
-  const g=shrine.getContext('2d');
-  g.imageSmoothingQuality='high';
-  g.drawImage(shrineArt,0,0,320,320);
-  g.globalCompositeOperation='source-atop';
-  const patina=g.createRadialGradient(160,153,54,160,153,119);
-  patina.addColorStop(0,'#797960a6');
-  patina.addColorStop(1,'#82755633');
-  g.fillStyle=patina;g.fillRect(0,0,320,320);
-}
 function drawStone(){
-  c.save();c.translate(refuge.x,refuge.y);
-  c.fillStyle='#24382155';c.beginPath();c.ellipse(0,39,74,18,0,0,tau);c.fill();
-  c.drawImage(shrine,-76,-101,152,152);
-  if(celebrating()){
-    c.translate(0,-28);
-    const glow=c.createRadialGradient(0,0,4,0,0,40);
-    glow.addColorStop(0,'#fff7a4');glow.addColorStop(1,'#ffdc7600');
-    c.globalCompositeOperation='lighter';
-    c.globalAlpha=.36+.14*Math.sin(time*6);
-    c.fillStyle=glow;c.fillRect(-40,-40,80,80);
+  // A flush, foreshortened ring of worn stones in the grass.
+  c.save();c.translate(refuge.x,refuge.y);c.scale(1,.68);
+  circle(0,2,54,'#52613199');
+  circle(0,0,51,'#545943');
+  const stones=['#a49f80','#8f9472','#bbb18b','#999878'];
+  for(let i=0;i<10;i++){
+    const a=i*tau/10+.16;
+    c.beginPath();c.arc(0,0,48+i%3,a,a+.58);
+    c.arc(0,0,34,a+.58,a,true);c.closePath();
+    c.fillStyle=stones[i%stones.length];c.fill();
   }
+  circle(0,0,31,'#aba88a');
+  c.textAlign='center';c.font='bold 52px Georgia';
+  c.fillStyle='#d4ccaa';c.fillText('♪',0,20);
+  c.fillStyle=celebrating()?'#817044':'#626650';c.fillText('♪',0,17);
   c.restore();
 }
 function drawFestival(){
@@ -1789,8 +1778,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([shrineArt.decode(),deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
-  prepareShrine();
+Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
