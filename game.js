@@ -12,10 +12,10 @@ const reefs=new Image(),barArt=new Image();
 reefs.src='reefs.png';barArt.src='inn.png';
 const worldW=19300,worldH=13900;
 const islands=[
-  [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],[5370,730,'Frost Keep'],
+  [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],
   [9320,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1550,11100,'Crystal Rift',1.42]
 ].map(([x,y,name,size=1])=>({x,y,name,size}));
-const jungle=islands[3], town=islands[4], crystal=islands[5];
+const jungle=islands[2], town=islands[3], crystal=islands[4];
 let inBar=false;
 const doorway={x:town.x,y:town.y-185};
 const inTown=()=>!aboard&&(hero.island===town||hero.island===plunder||hero.island===quay);
@@ -42,7 +42,6 @@ const tell = msg => { flash=msg; until=time+2; };
 const contours=[
  [[82,295],[107,202],[210,120],[393,37],[550,80],[640,147],[650,179],[559,137],[411,151],[312,197],[250,257],[288,347],[376,394],[312,412],[331,445],[154,390]],
   [[17,420],[93,282],[164,271],[236,218],[235,177],[310,120],[354,57],[414,61],[514,194],[564,193],[566,250],[665,301],[742,433],[609,414],[515,430],[391,491],[169,423],[72,449],[91,414]],
-  [[46,125],[181,94],[264,165],[335,156],[273,89],[387,21],[494,86],[450,155],[484,168],[579,121],[724,108],[643,165],[655,205],[507,207],[475,245],[640,308],[710,401],[596,404],[483,299],[425,309],[453,384],[391,481],[283,399],[347,319],[304,288],[205,382],[167,334],[47,379],[135,270],[196,279],[269,235],[214,185],[156,215],[151,165],[97,185]],
 
  [[17,233],[72,216],[120,232],[152,213],[89,162],[101,145],[40,83],[62,66],[166,112],[203,95],[272,158],[284,59],[316,87],[346,39],[390,12],[433,35],[463,92],[505,63],[474,174],[529,159],[575,111],[614,135],[704,98],[676,164],[646,204],[707,243],[751,223],[700,270],[630,300],[551,312],[613,384],[688,434],[515,408],[413,371],[378,404],[358,467],[305,484],[353,403],[340,372],[235,421],[260,372],[54,408],[190,309],[90,290]],
  [[95,83],[660,83],[674,287],[420,302],[420,465],[354,465],[354,300],[95,296]],
@@ -333,7 +332,6 @@ function inland(p){
 const relics=[
   [islands[0],0,194,195,'Corsair skull','☠','#a7ffcc'],
   [islands[1],1,384,363,'Phoenix feather','✦','#ff7421'],
-  [islands[2],2,380,182,'Winter star','❄','#efffff'],
   [jungle,5,379,337,'Jade guardian','✧','#aaff63'],
   [crystal,6,429,273,'Thunder quartz','♦','#eeaaff'],
   [tiny,7,559,391,'Pearl conch','○','#9bffff']
@@ -381,14 +379,6 @@ function landmark(k,island){
       c.globalAlpha=1-f;
       circle(790+(n%11-5)*f*44,165-420*f*(1-f),4+n%6,n%2?'#ff5c12':'#ffeb5c');
     }
-  }else if(k===2){
-    // Snow over the ice palace.
-    for(let n=0;n<72;n++){
-      const f=(n/72+t*(.09+.02*(n%3)))%1;
-      c.globalAlpha=Math.sin(f*Math.PI);
-      c.fillStyle='#fff';
-      c.beginPath();c.ellipse(768+595*Math.sin(n*8)+74*Math.cos(n+t),80+804*f,5,5,t+n,0,tau);c.fill();
-    }
   }else if(k===5){
     for(let n=0;n<44;n++){
       const x=766+528*Math.sin(n*6.7)+21*Math.cos(t+n),y=490+272*Math.cos(n*8)+14*Math.sin(t+n);
@@ -418,7 +408,6 @@ function drawDiscoveries(){
     for(let n=0;n<24;n++){
       const f=(time*.26+n/24)%1,a=n*2.4;
       let x=236*Math.sin(a),y=185-370*f;
-      if(r.k===2){y=-y;x+=50*Math.sin(time+a)}
       if(r.k===6){x=154*Math.cos(a+time*.4);y=80*Math.sin(a+time*.4)}
       if(r.k===0||r.k===5){x+=38*Math.cos(time*2+n);y+=36*Math.sin(time+n)}
       c.globalAlpha=.85*Math.sin(Math.PI*f)**2;
@@ -460,7 +449,6 @@ function drawDiscoveries(){
 }
 const digSites=[
  [[187,283],[322,146],[253,381]],[[265,319],[389,217],[509,366]],
- [[207,166],[390,375],[526,176]],
  null,null,[[489,90],[379,201],[278,325]]
 ];
 // Weather runs on game time, so pausing freezes both the sky and the sea.
@@ -584,13 +572,15 @@ function beginVoyage(){
     const j=Math.floor(random(k+1));
     [spawnOrder[k],spawnOrder[j]]=[spawnOrder[j],spawnOrder[k]];
   }
+  // Palm Key is the last timed find if the summit boss is skipped.
+  spawnOrder.unshift(tiny);
   nextJewel=time+30+random(60);
 }
 function updateJewels(){
   // Four world finds plus the summit drop. A fifth timed find is a fallback.
   if(time>=nextJewel&&spawnOrder.length&&remaining()>jewels.length){
     const island=spawnOrder.pop();
-    const sites=marks.filter(m=>m.island===island&&!m.guarded);
+    const sites=island===tiny?relics.filter(r=>r.island===tiny):marks.filter(m=>m.island===island&&!m.guarded);
     const site=sites[Math.floor(random(sites.length))];
     const gem={island,x:site.x+random(190)-95,y:site.y+random(190)-95};
     inland(gem);jewels.push(gem);
@@ -1333,8 +1323,8 @@ function paintMap(island,id){
   const map=document.createElement('canvas');map.width=W;map.height=H;
   island.map=map;
   const g=map.getContext('2d');
-  const sheet=id===1||id===2?regions:coasts;
-  const cell=sheet===regions?id-1:[islands[0],jungle,town,crystal].indexOf(island);
+  const sheet=id===1?regions:coasts;
+  const cell=sheet===regions?0:[islands[0],jungle,town,crystal].indexOf(island);
   const trim=island===islands[0]?28:0;
   g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
   if(island===glacier){g.drawImage(iceArt,192,128,1536,1024);return}
