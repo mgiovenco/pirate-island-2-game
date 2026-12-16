@@ -3,8 +3,8 @@
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
 const W = 1920, H = 1280, tau = Math.PI*2;
-const crew=new Image(), regions=new Image(), wildlife=new Image(), coasts=new Image(), depths=new Image();
-crew.src='crew.png'; regions.src='terrain.png'; wildlife.src='wildlife.png';
+const crew=new Image(), coveArt=new Image(), riftArt=new Image(), wildlife=new Image(), coasts=new Image(), depths=new Image();
+crew.src='crew.png'; coveArt.src='cove.png'; riftArt.src='rift.png'; wildlife.src='wildlife.png';
 coasts.src='coasts.png'; depths.src='depths.png';
 const beasts=new Image(),galleon=new Image();
 beasts.src='beasts.png';galleon.src='galleon.png';
@@ -12,10 +12,10 @@ const reefs=new Image(),barArt=new Image();
 reefs.src='reefs.png';barArt.src='inn.png';
 const worldW=19300,worldH=13900;
 const islands=[
-  [960,615,'Skull Cove'],[3200,1900,'Ember Peak'],
-  [9320,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1550,11100,'Crystal Rift',1.42]
+  [3200,1900,'Skull Cove',1.283],
+  [9320,1920,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1950,12000,'Crystal Rift',2.038]
 ].map(([x,y,name,size=1])=>({x,y,name,size}));
-const jungle=islands[2], town=islands[3], crystal=islands[4];
+const [cove,jungle,town,crystal]=islands;
 let inBar=false;
 const doorway={x:town.x,y:town.y-185};
 const inTown=()=>!aboard&&(hero.island===town||hero.island===plunder||hero.island===quay);
@@ -29,7 +29,7 @@ const random = n => Math.random()*n;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const limit = (x,a,b) => Math.max(a,Math.min(b,x));
 const shipScale=1.5, shipMargin=142*shipScale;
-const homeBerth={x:shipMargin,y:640,angle:Math.PI/2};
+const homeBerth={...local(cove,-24,263),angle:Math.PI/2};
 const ship = {...homeBerth}, hero = {x:0,y:0,face:1};
 let aboard=true, live=false, paused=false, hp=5, time=0, cooldown=0, safe=0;
 let dx=0,dy=0,walk=0,swing=0,flash='',until=0;
@@ -40,12 +40,10 @@ const cleared = island=>island===volcano?admiral.life<=0:!marks.some(m=>m.island
 const tell = msg => { flash=msg; until=time+2; };
 
 const contours=[
- [[82,295],[107,202],[210,120],[393,37],[550,80],[640,147],[650,179],[559,137],[411,151],[312,197],[250,257],[288,347],[376,394],[312,412],[331,445],[154,390]],
-  [[17,420],[93,282],[164,271],[236,218],[235,177],[310,120],[354,57],[414,61],[514,194],[564,193],[566,250],[665,301],[742,433],[609,414],[515,430],[391,491],[169,423],[72,449],[91,414]],
-
+ [[35,270],[60,183],[99,126],[162,76],[289,37],[376,21],[460,44],[542,91],[633,87],[699,139],[715,183],[610,157],[468,138],[353,150],[272,192],[229,239],[254,291],[307,327],[401,385],[468,391],[565,368],[628,351],[696,346],[608,421],[467,470],[333,481],[168,448],[75,372],[38,319]],
  [[17,233],[72,216],[120,232],[152,213],[89,162],[101,145],[40,83],[62,66],[166,112],[203,95],[272,158],[284,59],[316,87],[346,39],[390,12],[433,35],[463,92],[505,63],[474,174],[529,159],[575,111],[614,135],[704,98],[676,164],[646,204],[707,243],[751,223],[700,270],[630,300],[551,312],[613,384],[688,434],[515,408],[413,371],[378,404],[358,467],[305,484],[353,403],[340,372],[235,421],[260,372],[54,408],[190,309],[90,290]],
  [[95,83],[660,83],[674,287],[420,302],[420,465],[354,465],[354,300],[95,296]],
- [[95,473],[267,302],[134,311],[290,175],[129,180],[394,46],[664,9],[535,135],[705,131],[484,255],[533,287]],
+ [[42,490],[151,411],[211,393],[243,349],[142,342],[252,290],[307,243],[281,211],[169,198],[78,218],[169,168],[360,114],[388,82],[331,77],[468,47],[541,26],[579,48],[728,34],[636,101],[580,127],[474,188],[586,180],[721,188],[613,236],[474,275],[438,310],[505,339],[400,356],[310,391],[195,439]],
  [[464,402],[573,345],[643,334],[656,380],[594,414],[500,449],[514,424]]
 ];
 const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
@@ -346,18 +344,12 @@ function landmark(island){
   const t=time;
   c.save();c.translate(island.x,island.y);c.scale(island.size,island.size);
   c.translate(-768,-487);
-  if(island===islands[0]){
+  if(island===cove){
     // The skull cave opens its eyes.
     const glow=Math.max(0,Math.sin(t*1.2));
-    for(const x of [848,923]){
-      c.globalAlpha=glow*.45;circle(x,207,20,'#50ffcf');
-      c.globalAlpha=glow;circle(x,207,9,'#caffff');
-    }
-  }else if(island===islands[1]){
-    for(let n=0;n<36;n++){
-      const f=(n/36+t*.57)%1;
-      c.globalAlpha=1-f;
-      circle(790+(n%11-5)*f*44,165-420*f*(1-f),4+n%6,n%2?'#ff5c12':'#ffeb5c');
+    for(const x of [710,786]){
+      c.globalAlpha=glow*.45;circle(x,122,17,'#50ffcf');
+      c.globalAlpha=glow;circle(x,122,8,'#caffff');
     }
   }else if(island===jungle){
     for(let n=0;n<44;n++){
@@ -379,7 +371,7 @@ function landmark(island){
   }
   c.restore();
 }
-const landmarks=[islands[0],islands[1],jungle,crystal,tiny];
+const landmarks=[cove,jungle,crystal,tiny];
 function drawLandmarks(){
   for(const island of landmarks){
     if(Math.abs(island.x-cx-W/2)>W/2+768*island.size||Math.abs(island.y-cy-H/2)>H/2+530*island.size)continue;
@@ -410,10 +402,11 @@ function drawLandmarks(){
     c.restore();
   }
 }
-const digSites=[
- [[187,283],[322,146],[253,381]],[[265,319],[389,217],[509,366]],
- null,null,[[489,90],[379,201],[278,325]]
-];
+const digSites=new Map([
+  [cove,[[121,213],[178,190],[272,131],[364,123],[534,119],[619,126],
+         [128,346],[222,341],[304,389],[356,441],[413,410],[555,427]]],
+  [crystal,[[647,65],[454,149],[331,182],[500,225],[298,311],[247,394]]]
+]);
 // Weather runs on game time, so pausing freezes both the sky and the sea.
 const clouds=Array.from({length:11},()=>({
   x:random(2600)-340,y:random(H),scale:.48+random(.9),speed:22+random(36)
@@ -530,13 +523,13 @@ function beginVoyage(){
   jewels=[];eruption=[];
   admiral={island:volcano,x:volcano.x,y:volcano.y,boss:true,admiral:true,life:32,ready:0,angle:0};
   enemies.push(admiral);
-  spawnOrder=islands.filter(i=>i!==glacier&&i!==refuge&&i!==quay&&i!==plunder&&i!==town&&i!==tiny&&i!==volcano);
+  spawnOrder=[cove,jungle,crystal];
   for(let k=spawnOrder.length-1;k>0;k--){
     const j=Math.floor(random(k+1));
     [spawnOrder[k],spawnOrder[j]]=[spawnOrder[j],spawnOrder[k]];
   }
   // Palm Key is the last timed find if the summit boss is skipped.
-  spawnOrder.unshift(tiny);
+  spawnOrder.unshift(tiny,cove);
   nextJewel=time+30+random(60);
 }
 function updateJewels(){
@@ -544,7 +537,9 @@ function updateJewels(){
   if(time>=nextJewel&&spawnOrder.length&&remaining()>jewels.length){
     const island=spawnOrder.pop();
     const sites=island===tiny?[local(tiny,559,391)]:marks.filter(m=>m.island===island&&!m.guarded);
-    const site=sites[Math.floor(random(sites.length))];
+    // Keep the two cove finds on opposite shores.
+    const choices=island===cove?sites.filter(m=>(m.y<cove.y)===spawnOrder.includes(cove)):sites;
+    const site=choices[Math.floor(random(choices.length))];
     const gem={island,x:site.x+random(190)-95,y:site.y+random(190)-95};
     inland(gem);jewels.push(gem);
     tell('A jewel sparkles on '+island.name+'!');until=time+6;
@@ -798,15 +793,13 @@ function hunt(){
   digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];
-  digSites.forEach((sites,id)=>{
-    if(!sites)return;
-    const island=islands[id];
+  digSites.forEach((sites,island)=>{
     for(const [x,y] of sites){
-      const m={island,...local(island,x+random(26)-13,y+random(26)-13),found:false};
+      const m={island,...local(island,x+random(12)-6,y+random(12)-6),found:false};
       inland(m);marks.push(m);
     }
     for(let n=0;n<5;n++){
-      const [x,y]=sites[n%3];
+      const [x,y]=sites[Math.floor((n+.5)*sites.length/5)];
       const foe={island,...local(island,x+random(148)-74,y+random(148)-74),angle:random(tau),turn:0,life:2};
       inland(foe);enemies.push(foe);
     }
@@ -822,7 +815,7 @@ function hunt(){
   boss={island:jungle,boss:true,x:jungle.x,y:jungle.y,life:16,angle:0,slam:0,ready:0};
   enemies.push(boss);
   for(const p of [...marks,...enemies])inland(p);
-  predators=[[6460,1880],[4200,1750],[9210,5740],[deep.x,deep.y]]
+  predators=[[6460,1880],[5200,2350],[9210,5740],[deep.x,deep.y]]
     .map(([x,y],i)=>({x,y,home:{x,y},kraken:i===0,mega:i===3,life:[18,4,4,22][i],angle:i,turn:0}));
   startQuest();
   for(const r of rocks)r.used=false;
@@ -1281,15 +1274,21 @@ function update(dt){
 // Extend the ocean beyond the painted map so the entire coast is navigable.
 const fangArt=new Image();
 fangArt.src='fang.png';
-function paintMap(island,id){
-  if(island.scenery)return;
+function paintMap(island){
   const map=document.createElement('canvas');map.width=W;map.height=H;
   island.map=map;
   const g=map.getContext('2d');
-  const sheet=id===1?regions:coasts;
-  const cell=sheet===regions?0:[islands[0],jungle,town,crystal].indexOf(island);
-  const trim=island===islands[0]?28:0;
   g.fillStyle='#057dd7';g.fillRect(0,0,W,H);
+  if(island===tiny){
+    // Palm Key shares the old atlas with the retired cove painting.
+    g.drawImage(coasts,436,277,243,190,1064,682,486,380);
+    for(const [x,y,u,v] of [[1064,0,1100,0],[1550,0,1516,0],[0,682,0,716],[0,1062,0,1030]]){
+      const fade=g.createLinearGradient(x,y,u,v);
+      fade.addColorStop(0,'#057dd7');fade.addColorStop(1,'#057dd700');
+      g.fillStyle=fade;g.fillRect(0,0,W,H);
+    }
+    return;
+  }
   if(island===glacier){g.drawImage(iceArt,192,128,1536,1024);return}
   if(island===refuge){g.drawImage(falls,192,128,1536,1024);return}
   if(island===quay){g.drawImage(quayArt,192,128,1536,1024);return}
@@ -1300,31 +1299,20 @@ function paintMap(island,id){
   }
   if(island===jungle)g.drawImage(fangArt,192,128,1536,1024);
   else if(island===volcano)g.drawImage(craterArt,192,128,1536,1024);
-  else g.drawImage(sheet,cell%2*768,cell>1?512:0,768,512-trim,192,128,1536,1024-2*trim);
+  else if(island===town)g.drawImage(coasts,0,512,768,512,192,128,1536,1024);
+  else g.drawImage(island===cove?coveArt:riftArt,192,128,1536,1024);
   // Blend the map edges into the open sea.
   const water='#057dd7';
   g.fillStyle=water;
   g.fillRect(0,0,W,128);g.fillRect(0,H-128,W,128);
   g.fillRect(0,128,192,1024);g.fillRect(W-192,128,192,1024);
-  const sideFade=island===jungle?20:63;
-  const bottomFade=island===jungle?32:78;
-  const bottom=H-128-2*trim;
+  const sideFade=island===jungle?20:island===town?63:44;
+  const bottomFade=island===crystal?20:island===jungle?32:64;
+  const bottom=H-128;
   for(const [x,y,u,v] of [[192,0,192+sideFade,0],[W-192,0,W-192-sideFade,0],[0,128,0,144],[0,bottom,0,bottom-bottomFade]]){
     const fade=g.createLinearGradient(x,y,u,v);
     fade.addColorStop(0,water);fade.addColorStop(1,water+'00');
     g.fillStyle=fade;g.fillRect(0,0,W,H);
-  }
-  // Crystal Rift's tallest spire reaches into the atlas row above it.
-  if(island===crystal){
-    g.drawImage(coasts,1176,454,314,66,1008,12,628,132);
-    // Feather the water around the peak back into the normal shoreline fade.
-    for(let x=1008;x<1636;x+=2){
-      const edge=Math.min(1,Math.abs(x-1276)/264);
-      const top=12+116*edge*edge;
-      const sky=g.createLinearGradient(0,top,0,Math.min(144,top+42));
-      sky.addColorStop(0,water);sky.addColorStop(1,water+'00');
-      g.fillStyle=sky;g.fillRect(x,12,2,132);
-    }
   }
   // The tavern roof extends just above the atlas cell.
   if(island===town){
@@ -1335,7 +1323,6 @@ function paintMap(island,id){
   }
   for(let i=0;i<750;i++){
     const x=random(W),y=random(H);
-    if(island===crystal&&x>1008&&x<1636&&y<136)continue;
     if(x>230&&x<W-230&&y>136&&y<H-162)continue;
     g.fillStyle=i%2?'#0055aa21':'#62e8ff35';
     g.beginPath();g.ellipse(x,y,random(28)+4,random(6)+1,random(.25)-.125,0,tau);g.fill();
@@ -1395,7 +1382,7 @@ function ocean(){
   c.fillStyle='#057dd7';c.fillRect(cx,cy,W,H);
   for(const i of islands){
     const x=i.x-960*i.size,y=i.y-615*i.size;
-    if(!i.scenery&&x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
+    if(x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
       c.drawImage(i.map,x,y,W*i.size,H*i.size);
   }
   for(const [x,y,a] of glints){
@@ -1456,7 +1443,9 @@ function chart(){
   const x=1599+p.x*282/worldW,y=32+p.y*164/worldH;
   circle(x,y,12,'white');circle(x,y,8,'#da2438');
   c.textAlign='center';c.fillStyle='#fff3d1';c.font='bold 29px Georgia';
-  c.fillText(radius(p,i)>1.65?regionName(p):i===glacier||i===refuge||i===town||i===quay||i===plunder||i.scenery||i===volcano?i.name:i.name+' · '+marks.filter(m=>m.island===i&&m.found).length+'/3',1739,228);
+  const sites=marks.filter(m=>m.island===i);
+  const progress=sites.length?' · '+sites.filter(m=>m.found).length+'/'+sites.length:'';
+  c.fillText(radius(p,i)>1.65?regionName(p):i.name+progress,1739,228,286);
   c.textAlign='left';
 }
 function draw(){
@@ -1545,7 +1534,7 @@ function draw(){
     aboard&&dist(ship,vortex)<620?'Sail away from the spiral!':
     jewels.length&&aboard?'Green jewel at '+jewels[0].island.name+' · Walk over it!':
     aboard&&inGraveyard(ship)?'Shipwreck Sound · Steer around wrecks · Green + repairs':
-    aboard&&ship.x<3300&&ship.y>9600?(radius(ship,crystal)<=1.28?'Crystal Rift · Press E to land':'Crystal Rift · Sail toward the purple island'):
+    aboard&&ship.x<4000&&ship.y>10200?(radius(ship,crystal)<=1.28?'Crystal Rift · Press E to land':'Crystal Rift · Sail toward the purple island'):
     aboard&&ship.y>4220&&!nearPort()&&coast(ship,closest(ship)).gap>200?'Purple anchor · Port Plunder in the southeast':
     aboard?(count()===marks.length&&delivered===5?'Treasure aboard! Explore or start again.':cleared(closest(ship))&&!closest(ship).scenery?'Sail to a gold island on the map!':radius(ship,closest(ship))<=1.28?'Land here or fire at the skeletons!':'Sail toward the island to land'):
     near()?'Press X or tap Dig!':hero.island===tiny?'Palm Key · Board to continue':!aboard&&hero.island===jungle&&cleared(jungle)?'Follow blue to the ship!':count()===marks.length?'Look for green jewels on the chart!':cleared(hero.island)?'Island cleared! Sail to a gold island.':'Find a red X · Hold Sword to fight!';
@@ -1604,7 +1593,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),regions.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
