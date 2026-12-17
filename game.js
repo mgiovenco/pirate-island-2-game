@@ -698,51 +698,43 @@ function tavernCrowd(){
 }
 const snoozer=new Image();
 snoozer.src='snoozer.png';
-const regulars=new Image();
+const regulars=new Image(),shipmates=new Image();
+shipmates.src='shipmates.png';
 regulars.src='regulars.png';
 function drawRegulars(){
   const t=jigTime;
-  function pose(col,row,x,y,h,angle,hop=0,face=1){
+  function pose(sheet,col,row,x,y,h,angle,hop=0,face=1){
     c.save();c.translate(x,y);
     c.fillStyle='#40150255';c.beginPath();c.ellipse(0,0,h*.32,12,0,0,tau);c.fill();
     c.translate(0,-hop);c.scale(face,1);c.rotate(angle);
-    c.drawImage(regulars,col*512,row*512,512,512,-h/2,-h,h,h);
+    const cell=sheet.height/(sheet===regulars?2:1);
+    c.drawImage(sheet,col*cell,row*cell,cell,cell,-h/2,-h,h,h);
   }
   // The cook paces along the bar with a steaming pot.
   const stride=t*.62;
-  pose(1,0,960+375*Math.sin(stride),485,148,.04*Math.sin(t*7),6*Math.abs(Math.sin(t*7)),Math.cos(stride)>0?-1:1);
+  pose(regulars,1,0,960+375*Math.sin(stride),485,148,.04*Math.sin(t*7),6*Math.abs(Math.sin(t*7)),Math.cos(stride)>0?-1:1);
   for(let j=0;j<3;j++){
     const f=(t+j/3)%1;
     circle(-31+6*Math.sin(f*6),-92-48*f,4+6*f,'rgba(255,248,210,'+(.6*(1-f))+')');
   }
   c.restore();
-  pose(0,0,348,620,164,.085*Math.sin(t*6.8),6*Math.abs(Math.sin(t*3.4)));
+  pose(regulars,0,0,348,620,164,.085*Math.sin(t*6.8),6*Math.abs(Math.sin(t*3.4)));
   c.font='bold 38px Georgia';c.fillStyle='#51244f';
   for(let j=0;j<2;j++){
     const f=(t*.8+j*.5)%1;
     c.globalAlpha=Math.sin(f*Math.PI);c.fillText('♪',56+22*f,-108-76*f);
   }
   c.restore();
-  // Alternating throws keep three balls in flight between the sailor's hands.
-  pose(2,0,1556,568,160,0);
-  for(let j=0;j<3;j++){
-    const phase=(t*1.42+j*2/3)%2,f=phase%1;
-    const x=(phase<1?1:-1)*(2*f-1)*50,y=-101-16*x/100-490*f*(1-f);
-    circle(x,y,12,'#522313');circle(x,y,9,['#ff5148','#ffc72a','#21d8ec'][j]);circle(x-3,y-3,3,'white');
-  }
+  // The concertina player keeps time with the fiddler across the room.
+  pose(shipmates,0,0,1556,568,172,-.065*Math.sin(t*6.8),7*Math.abs(Math.sin(t*3.4)),-1);
   c.restore();
-  pose(0,1,342,857,161,.045*Math.sin(t*2));
+  pose(regulars,0,1,342,857,161,.045*Math.sin(t*2));
   // A glint picks out the X as she studies the treasure map.
   c.globalAlpha=Math.max(0,Math.cos(t*2.1))**8;
   c.fillStyle='#fff8ad';c.font='bold 32px Georgia';c.fillText('✦',20,-49);
   c.restore();
-  pose(1,1,354,1102,170,.09*Math.sin(t*3),0,-1);
-  c.font='bold 30px Georgia';
-  for(let j=0;j<7;j++){
-    const f=(t*1.1+j/7)%1;
-    c.globalAlpha=1-f;c.fillStyle=j%2?'#fff277':'#affaff';
-    c.fillText('✦',-84+52*f*Math.cos(j*2.4),-140-95*f);
-  }
+  // A tipsy sailor rocks gently with both pets in his arms.
+  pose(shipmates,1,0,417,1102,204,.04*Math.sin(t*1.65));
   c.restore();
 }
 function drawGuests(){
@@ -1797,7 +1789,7 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),shipmates.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
