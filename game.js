@@ -1221,7 +1221,7 @@ function interact(){
     const wildlifeVisit=exploring();
     if(visiting()||wildlifeVisit)window.locationMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
-    if(wildlifeVisit)tell('Two little stowaways! They’ll sail with you for a while.');
+    if(wildlifeVisit&&passengers)tell(passengers.guests.length+' animal friends aboard for 5 minutes!');
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');
 }
@@ -1371,21 +1371,24 @@ function deckSprite(cell,x,y,size,flip=1){
   c.drawImage(deckArt,cell%2*w,Math.floor(cell/2)*h,w,h,-size/2,-size/2,size,size);
   c.restore();
 }
-// A visit brings one pair of guests. Only time back aboard counts toward their ride.
+// Sprite index and deck coordinates. Polar cells 0–2 are the adults.
+const polarGuests=[[0,-40,-32],[1,40,-32],[2,39,55]];
+// Tapir, jaguar cub, macaw, toucan, sloth and capybara.
+const forestGuests=[[9,-42,-32],[10,42,-32],[0,-49,10],[1,49,10],[2,-40,53],[4,40,53]];
 let passengers=null;
 function welcomeAnimals(island){
-  const pairs=island===glacier?[[1,3],[4,2],[3,5]]:[[0,10],[1,4],[0,3],[1,6]];
-  passengers={polar:island===glacier,pair:pairs[Math.floor(random(pairs.length))],seconds:45};
+  const polar=island===glacier;
+  passengers={polar,guests:polar?polarGuests:forestGuests,seconds:5*60};
 }
 function drawPassenger(id,side){
   const {polar,seconds}=passengers;
   const cell=id%6;
   const image=polar?polarArt:id<6?fauna:rainforest;
   const crop=polar?polarCrops[id]:[cell%3*512,Math.floor(cell/3)*512,512,512];
-  const size=polar?34:41;
+  const size=polar?42:38;
   const scale=size/Math.max(crop[2],crop[3]);
   const w=crop[2]*scale,h=crop[3]*scale;
-  const beat=time*4+side;
+  const beat=time*4+side+id;
   c.globalAlpha*=Math.min(1,seconds/2);
   c.fillStyle='#46260755';c.beginPath();c.ellipse(0,13,w*.37,4,0,0,tau);c.fill();
   c.translate(0,12-h/2-4*Math.abs(Math.sin(beat)));
@@ -1409,14 +1412,16 @@ function vessel(){
     c.save();c.translate(x,y);c.rotate(-angle);paint();c.restore();
   }
   const stride=Math.sin(time*1.15);
+  const fullDeck=passengers&&!passengers.polar;
   if(passengers){
-    station(-40,-34,()=>drawPassenger(passengers.pair[0],-1));
-    station(40,-34,()=>drawPassenger(passengers.pair[1],1));
+    for(const [id,x,y] of passengers.guests){
+      station(x,y,()=>drawPassenger(id,Math.sign(x)));
+    }
   }
-  if(aboard)station((passengers?5:14)*stride,-24,()=>sprite(0,{x:0,y:0},53,stride>0?1:-1,0,-2*Math.abs(Math.sin(time*6))));
-  station(-31,17+13*stride,()=>token(1,0,0,46,1));
-  station(31,7+11*Math.cos(time),()=>deckSprite(3,0,0,50,-1));
-  station(14*Math.sin(time*2),48,()=>token(2,0,-3*Math.abs(Math.sin(time*7)),34));
+  if(aboard)station((passengers?4:14)*stride,-24,()=>sprite(0,{x:0,y:0},fullDeck?46:53,stride>0?1:-1,0,-2*Math.abs(Math.sin(time*6))));
+  station(fullDeck?-16:-31,fullDeck?15+3*stride:17+13*stride,()=>token(1,0,0,fullDeck?36:46,1));
+  station(fullDeck?16:31,fullDeck?15-3*stride:7+11*Math.cos(time),()=>deckSprite(3,0,0,fullDeck?37:50,-1));
+  station((passengers?4:14)*Math.sin(time*2),51,()=>token(2,0,-3*Math.abs(Math.sin(time*7)),34));
   station(0,93,()=>{
     c.rotate(.08*Math.sin(time*2));
     deckSprite(2,0,0,57);
