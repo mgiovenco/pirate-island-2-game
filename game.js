@@ -51,13 +51,28 @@ const volcano={x:16800,y:4930,size:2.85,name:'Mount Cinder'};
 // Plaza coordinates match the town painting. The pier opens onto the south promenade.
 const portArt=new Image(),localsArt=new Image();
 portArt.src='plunder.png';localsArt.src='locals.png';
-const plunder={name:'Port Plunder',x:16800,y:8500,size:1.15};
+const plunder={name:'Port Plunder',x:16800,y:8500,size:1.6};
 function plaza(x,y){
   return {x:plunder.x+(x-768)*plunder.size,y:plunder.y+(y-487)*plunder.size};
 }
 const pier=plaza(768,929);
 const visiting=()=>!aboard&&hero.island===plunder;
 const nearPlunder=()=>aboard&&radius(ship,plunder)<1.35;
+// All plaza choreography uses the painting's coordinates and the game clock.
+const festivities=[
+  {id:'splash',action:'Splash',line:'Splash the gold fountain',message:'Gold shower! Here come the looters!',duration:5},
+  {id:'jig',action:'Encore',line:'Ask for an encore',message:'All hands on the dance floor!',duration:7},
+  {id:'knock',action:'Knock',line:'Knock on the barrel',message:'You woke the sailor and startled the chickens!',duration:5}
+];
+let showInPort=null;
+function portAction(){
+  if(!visiting()||canBoard()||showInPort)return null;
+  const x=(hero.x-plunder.x)/plunder.size+768,y=(hero.y-plunder.y)/plunder.size+487;
+  if(Math.hypot(x-454,y-550)<105)return festivities[1];
+  if(Math.hypot(x-1044,y-480)<102)return festivities[2];
+  if(Math.hypot((x-768)/183,(y-415)/130)<1.4)return festivities[0];
+  return null;
+}
 function stayInPlaza(p){
   let x=(p.x-plunder.x)/plunder.size+768;
   let y=(p.y-plunder.y)/plunder.size+487;
@@ -71,7 +86,12 @@ function drawPlunder(){
   if(Math.abs(plunder.x-cx-W/2)>2450||Math.abs(plunder.y-cy-H/2)>1750)return;
   const origin=plaza(0,0),t=time;
   c.save();c.translate(origin.x,origin.y);c.scale(plunder.size,plunder.size);
+  const age=showInPort?t-showInPort.start:0;
+  const effect=showInPort?.id;
+  const blend=showInPort?limit(Math.min(age,showInPort.duration-age)/.85,0,1):0;
+  const splash=effect==='splash'?blend:0,jig=effect==='jig'?blend:0,wake=effect==='knock'?blend:0;
   function actor(img,crop,x,y,h,flip,tilt,bob){
+    h*=1.25/plunder.size;
     const w=h*crop[2]/crop[3];
     c.save();c.translate(x,y);c.scale(flip,1);
     c.fillStyle='#58190755';c.beginPath();c.ellipse(0,0,w*.4,8,0,0,tau);c.fill();
@@ -91,7 +111,17 @@ function drawPlunder(){
     const f=(t*.83+j/9)%1;
     circle(767+Math.sin(j*4)*82*f,341-186*f*(1-f),3.5,'#fffb92');
   }
-  // Loot runs, a tipsy toast and a caravan on the quay.
+  if(splash){
+    // Arcing coins are decorative. They never enter the treasure inventory.
+    c.save();c.globalAlpha=splash;
+    for(let j=0;j<32;j++){
+      const f=(age*1.2+j/32)%1,side=j%2?1:-1;
+      const x=768+side*(110+105*Math.sin(j*7)**2)*f;
+      const y=345-4*f*(1-f)*(100+j%5*17)+65*f;
+      circle(x,y,6,'#ad5719');circle(x,y-1,5,'#ffcf35');circle(x-1,y-3,2,'#fffcca');
+    }
+    c.restore();
+  }
   // A round table for the sailor's jig.
   c.fillStyle='#683019';
   for(const x of [905,989])c.fillRect(x,604,13,46);
@@ -108,25 +138,52 @@ function drawPlunder(){
   c.strokeStyle='#4c2316';c.lineWidth=4;
   for(const side of [-1,1]){
     const a=t*1.1+side;
-    actor(side<0?localsArt:traders,side<0?cast[0]:[0,0,620,615],768+side*374+125*Math.sin(a),319,91,Math.sign(Math.cos(a))||1,.09*Math.sin(beat),-10*Math.abs(Math.sin(beat)));
-    actor(side<0?traders:localsArt,side<0?[640,0,614,620]:cast[1],768+side*448+21*Math.sin(a),503,114,-side,.24*Math.sin(a*2),0);
-    actor(castArt,side<0?[730,53,437,590]:[66,652,501,602],768+side*180+32*Math.cos(beat/2),side<0?627:600,107,-side,.2*Math.sin(beat),-19*Math.abs(Math.sin(beat)));
+    const hop=Math.abs(Math.sin(beat+side*.65));
+    const run=side*374+125*Math.sin(a);
+    actor(side<0?localsArt:traders,side<0?cast[0]:[0,0,620,615],
+      768+run*(1-splash)+side*(176+12*Math.sin(beat))*splash,319+88*splash-36*jig,91,
+      splash? -side:Math.sign(Math.cos(a))||1,.09*Math.sin(beat),-(10+35*splash+19*jig)*hop);
+    actor(side<0?traders:localsArt,side<0?[640,0,614,620]:cast[1],
+      768+side*448+21*Math.sin(a)-side*30*jig,503-46*jig,114,-side,.24*Math.sin(a*2),-39*jig*hop);
+    actor(castArt,side<0?[730,53,437,590]:[66,652,501,602],
+      768+side*180+32*Math.cos(beat/2)-side*103*jig,(side<0?627:600)+38*jig,107,
+      jig&&Math.cos(beat/2)<0?side:-side,(.2+.25*jig)*Math.sin(beat),-(19+37*jig)*hop);
   }
   actor(localsArt,cast[3],454,571,110,1,.09*Math.sin(beat),-5*Math.abs(Math.sin(beat)));
   c.font='bold 29px Georgia';c.fillStyle='#512453';c.fillText('♫',493,459+8*Math.sin(beat));
-  actor(localsArt,cast[2],768+434*Math.sin(t*.39),725,119,Math.cos(t*.39)>0?1:-1,.045*Math.sin(beat),-4*Math.abs(Math.sin(beat)));
+  if(jig){
+    c.save();c.fillStyle='#542837';c.font='bold 28px Georgia';
+    for(let n=0;n<12;n++){
+      const f=(age*.8+n/12)%1;
+      c.globalAlpha=jig*Math.sin(f*Math.PI);
+      c.fillText(n%2?'♫':'♪',454+640*f,471+77*Math.sin(f*tau*2+age*3));
+    }
+    c.restore();
+  }
+  actor(localsArt,cast[2],768+434*Math.sin(t*.39),725,119,Math.cos(t*.39)>0?1:-1,.045*Math.sin(beat),-(4+26*jig)*Math.abs(Math.sin(beat)));
   // A napping sailor and three chickens darting around the square.
-  c.drawImage(castArt,601,728,653,491,979,389+2*Math.sin(t*2),135,101);
-  c.fillStyle='#a85425';c.beginPath();c.roundRect(997,451,94,77,18);c.fill();c.stroke();
+  c.save();c.translate(1045,437-8*wake-18*wake*Math.abs(Math.sin(beat)));
+  c.rotate(wake*.18*Math.sin(beat));
+  c.drawImage(castArt,601,728,653,491,-57,-64+2*Math.sin(t*2),114,86);
+  if(wake){
+    c.globalAlpha=wake;c.fillStyle='#fff8b2';c.strokeStyle='#5a2515';
+    c.font='bold 42px Georgia';c.strokeText('?!',-15,-67);c.fillText('?!',-15,-67);
+  }
+  c.restore();
+  c.fillStyle='#a85425';c.beginPath();c.roundRect(1004,451,80,69,18);c.fill();c.stroke();
+  c.fillStyle='#ca7b37';c.beginPath();c.ellipse(1044,454,38,9,0,0,tau);c.fill();c.stroke();
   c.fillStyle='#76381b';
-  for(const x of [1019,1044,1069])c.fillRect(x,456,4,65);
-  for(const y of [451,506]){
-    c.fillStyle='#ffbb47';c.fillRect(996,y,96,11);c.strokeRect(996,y,96,11);
+  for(const x of [1019,1044,1069])c.fillRect(x,462,4,51);
+  for(const y of [463,500]){
+    c.fillStyle='#ffbb47';c.fillRect(1002,y,84,8);c.strokeRect(1002,y,84,8);
     c.fillStyle='#72401b';
   }
   for(let j=0;j<3;j++){
     const a=t*1.5+j*.34;
-    c.save();c.translate(888+208*Math.sin(a),590+32*Math.cos(a*2)+j*22-6*Math.abs(Math.sin(beat)));
+    const scramble=age*3+j*tau/3;
+    const x=888+208*Math.sin(a),y=590+32*Math.cos(a*2)+j*22;
+    c.save();c.translate(x*(1-wake)+(1044+123*Math.cos(scramble))*wake,
+      y*(1-wake)+(492+94*Math.sin(scramble))*wake-(6+38*wake)*Math.abs(Math.sin(beat+j)));
     c.scale(Math.cos(a)>0?1:-1,1);
     c.scale(.8+j*.15,.8+j*.15);
     circle(-13,-3,7,['#98491e','#363554','#ea9740'][j]);circle(0,0,12,'#ffebbc');circle(0,-2,9,['#fffef2','#b56836','#ffe04e'][j]);
@@ -879,7 +936,7 @@ function victoryScene(){
   c.restore();
 }
 function hunt(){
-  seen.clear();polarSeen.clear();danceStart=-Infinity;
+  seen.clear();polarSeen.clear();danceStart=-Infinity;showInPort=null;
   digStart=-Infinity;
   shuffleSeas();
   marks=[];enemies=[];barrels.length=0;
@@ -1119,7 +1176,11 @@ function interact(){
     return;
   }
   if(visiting()&&!canBoard()){
-    tell('Return to the anchor on the southern pier.');return;
+    const event=portAction();
+    if(event){
+      showInPort={...event,start:time};tell(event.message);
+    }else tell(showInPort?showInPort.message:'Return to the anchor on the southern pier.');
+    return;
   }
   if(nearPort()){
     Object.assign(ship,{x:town.x,y:town.y+620,angle:0});
@@ -1152,6 +1213,7 @@ function interact(){
     tell(near().dug?'Press X or tap Open!':'Press X or tap Dig!');
   } else if(canBoard()){
     danceStart=-Infinity;
+    showInPort=null;
     if(visiting()||exploring())window.locationMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
@@ -1350,6 +1412,7 @@ function drawThreats(){
 function update(dt){
   if(victory)return;
   if(!inBar){time+=dt;updateSky(dt)}
+  if(showInPort&&time-showInPort.start>=showInPort.duration)showInPort=null;
   if(keys.has('Space')||keys.has('hold'))attack();
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
   const x=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
@@ -1711,9 +1774,10 @@ function draw(){
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
   $('attack').hidden=inTown()||exploring();
-  const label=victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
+  const event=portAction();
+  const label=event?event.action:victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':
-    label==='Dance'?'Press E or tap Dance at the smiling stone!':time<until?flash:
+    event?event.line+' · E':label==='Dance'?'Press E or tap Dance at the smiling stone!':time<until?flash:
     !aboard&&hero.island===volcano&&near()?'Press X or tap Dig!':
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge lava and flashing barrels!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
