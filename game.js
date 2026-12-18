@@ -28,7 +28,7 @@ const keys = new Set(), stick = $('stick');
 const random = n => Math.random()*n;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const limit = (x,a,b) => Math.max(a,Math.min(b,x));
-const shipScale=2.15, hullWidth=1.1, hullLength=1.17, shipMargin=142*shipScale*hullLength;
+const shipScale=1.5, shipMargin=142*shipScale;
 const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
 const homeBerth={...local(tiny,378,402),angle:Math.PI/2};
 const ship = {...homeBerth}, hero = {x:0,y:0,face:1};
@@ -57,7 +57,7 @@ function plaza(x,y){
 }
 const pier=plaza(768,929);
 const visiting=()=>!aboard&&hero.island===plunder;
-const nearPlunder=()=>aboard&&radius(ship,plunder)<1+(shipMargin+25)/650;
+const nearPlunder=()=>aboard&&radius(ship,plunder)<1.35;
 // All plaza choreography uses the painting's coordinates and the game clock.
 const festivities=[
   {id:'splash',action:'Splash',line:'Splash the gold fountain',message:'Gold shower! Here come the looters!',duration:5},
@@ -196,7 +196,7 @@ const quay={name:'Merchant’s Quay',x:17750,y:1260,size:1};
 const quayArt=new Image(),traders=new Image();
 quayArt.src='quay.png';traders.src='traders.png';
 const atQuay=()=>!aboard&&hero.island===quay;
-const nearQuay=()=>aboard&&radius(ship,quay)<1+(shipMargin+25)/650;
+const nearQuay=()=>aboard&&radius(ship,quay)<1.38;
 const gangway={x:quay.x-14,y:quay.y+408};
 const stalls=[
   {x:quay.x-315,y:quay.y-24,label:'Bananas · Full heal'},
@@ -1202,10 +1202,7 @@ function interact(){
     Object.assign(hero,offset(ship,island,-74),{island}); inland(hero);
     landing={x:hero.x,y:hero.y};
     aboard=false; safe=time+2; cooldown=0;
-    if(exploring()){
-      welcomeAnimals(island);
-      window.locationMusic?.(island===refuge?'falls':'snow');
-    }
+    if(exploring())window.locationMusic?.(island===refuge?'falls':'snow');
     tell(island===tiny?'Welcome to Palm Key! Press E to board.':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(atStone()&&!celebrating()){
     danceStart=time;
@@ -1217,10 +1214,8 @@ function interact(){
   } else if(canBoard()){
     danceStart=-Infinity;
     showInPort=null;
-    const wildlifeVisit=exploring();
-    if(visiting()||wildlifeVisit)window.locationMusic?.(null);
+    if(visiting()||exploring())window.locationMusic?.(null);
     aboard=true; until=0; shield=time+3;venom=0;
-    if(wildlifeVisit)tell(passengers.size===2?'All 9 animal friends aboard!':(passengers.has(polarGuests)?3:6)+' animal friends aboard!');
     if(count()===marks.length&&delivered===5) {burst(ship,'#ffd847',60);tell('Well done, Captain! All treasure aboard!')}
   } else tell('Stand on a red X to dig, or walk to your ship.');
 }
@@ -1370,62 +1365,33 @@ function deckSprite(cell,x,y,size,flip=1){
   c.drawImage(deckArt,cell%2*w,Math.floor(cell/2)*h,w,h,-size/2,-size/2,size,size);
   c.restore();
 }
-// Sprite index and deck coordinates. Polar cells 0–2 are the adults.
-const polarGuests=[[0,-46,-31],[1,46,-31],[2,42,88]];
-// Tapir, jaguar cub, macaw, toucan, sloth and capybara.
-const forestGuests=[[9,-54,50],[10,-42,88],[0,-54,9],[1,54,9],[2,-18,50],[4,54,50]];
-const passengers=new Set();
-function welcomeAnimals(island){
-  passengers.add(island===glacier?polarGuests:forestGuests);
-}
-function drawPassenger(id,side,polar){
-  const cell=id%6;
-  const image=polar?polarArt:id<6?fauna:rainforest;
-  const crop=polar?polarCrops[id]:[cell%3*512,Math.floor(cell/3)*512,512,512];
-  const size=polar?38:36;
-  const scale=size/Math.max(crop[2],crop[3]);
-  const w=crop[2]*scale,h=crop[3]*scale;
-  const beat=time*4+side+id;
-  c.fillStyle='#46260755';c.beginPath();c.ellipse(0,13,w*.37,4,0,0,tau);c.fill();
-  c.translate(0,-2*Math.abs(Math.sin(beat)));
-  c.scale(-side,1);c.rotate(.09*Math.sin(beat));
-  c.drawImage(image,...crop,-w/2,-h/2,w,h);
-}
 function vessel(){
   const angle=ship.angle+Math.PI/2,bob=4*Math.sin(time*2);
   c.save();c.translate(ship.x,ship.y+bob);c.rotate(angle);c.scale(shipScale,shipScale);
-  c.save();c.scale(hullWidth,hullLength);
   c.drawImage(galleon,-112,-137,224,274);
   // Enlarge just the square sail around its yard without changing the hull.
-  c.save();c.translate(0,-82);c.scale(1.46,1.24);c.translate(0,82);
+  c.save();c.translate(0,-82);c.scale(1.17,1.24);c.translate(0,82);
   c.beginPath();c.moveTo(-43,-81);c.quadraticCurveTo(0,-94,43,-81);
   c.arc(43,-81,5,-Math.PI/2,Math.PI/2);
   c.lineTo(46,-54);c.quadraticCurveTo(0,-68,-46,-54);
   c.lineTo(-43,-76);c.arc(-43,-81,5,Math.PI/2,Math.PI*1.5);
   c.closePath();c.clip();
   c.drawImage(galleon,-112,-137,224,274);c.restore();
-  c.restore();
   // Keep the crew upright as the ship turns under them.
   function station(x,y,paint){
-    c.save();c.translate(x*hullWidth/1.2,y*hullLength);c.rotate(-angle);paint();c.restore();
+    c.save();c.translate(x,y);c.rotate(-angle);paint();c.restore();
   }
   const stride=Math.sin(time*1.15);
-  const fullDeck=passengers.has(forestGuests);
-  for(const group of passengers){
-    for(const [id,x,y] of group){
-      station(x,y,()=>drawPassenger(id,Math.sign(x),group===polarGuests));
-    }
-  }
-  if(aboard)station((passengers.size?4:14)*stride,-30,()=>sprite(0,{x:0,y:0},fullDeck?46:53,stride>0?1:-1,0,-2*Math.abs(Math.sin(time*6))));
-  station(fullDeck?-16:-31,fullDeck?9+3*stride:17+13*stride,()=>token(1,0,0,fullDeck?36:46,1));
-  station(fullDeck?16:31,fullDeck?9-3*stride:7+11*Math.cos(time),()=>deckSprite(3,0,0,fullDeck?37:50,-1));
-  station(fullDeck?18+2*Math.sin(time*2):14*Math.sin(time*2),50,()=>token(2,0,-3*Math.abs(Math.sin(time*7)),34));
+  if(aboard)station(14*stride,-24,()=>sprite(0,{x:0,y:0},53,stride>0?1:-1,0,-2*Math.abs(Math.sin(time*6))));
+  station(-31,17+13*stride,()=>token(1,0,0,46,1));
+  station(31,7+11*Math.cos(time),()=>deckSprite(3,0,0,50,-1));
+  station(14*Math.sin(time*2),48,()=>token(2,0,-3*Math.abs(Math.sin(time*7)),34));
   station(0,93,()=>{
     c.rotate(.08*Math.sin(time*2));
-    deckSprite(2,0,0,passengers.size?49:57);
+    deckSprite(2,0,0,57);
   });
   c.restore();
-  if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale*hullLength),220,hull/10);
+  if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale),220,hull/10);
 }
 function drawThreats(){
   for(const m of predators){
@@ -1475,10 +1441,10 @@ function update(dt){
     if(onPier)p.x=limit(p.x,plunder.x-42*plunder.size,plunder.x+42*plunder.size);
     if(aboard){
       ship.angle=Math.atan2(y,x);
-      keepAtSea(ship,150); // Keep narrow channels and landing sites accessible.
+      keepAtSea(ship,100*shipScale);
       avoidRocks();
       ship.x=limit(ship.x,100,worldW-shipMargin);ship.y=limit(ship.y,shipMargin,worldH-shipMargin);
-      if(Math.random()<.5) sparks.push({x:p.x-125*shipScale*hullLength*Math.cos(p.angle),y:p.y-125*shipScale*hullLength*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
+      if(Math.random()<.5) sparks.push({x:p.x-125*shipScale*Math.cos(p.angle),y:p.y-125*shipScale*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
     }else{
       inland(hero);if(x)hero.face=Math.sign(x);walk+=dt*15;
     }
