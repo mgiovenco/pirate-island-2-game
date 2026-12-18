@@ -80,6 +80,9 @@ if (AudioEngine) {
     bass:[38,38,31,33,38,34,33,38,38,31,36,33,38,31,33,38]
   };
   const themes={ruby:{...reel,name:'Port Ruby Reel'},plunder:{...shanty,name:'Plunder Jig'},
+    east:{name:'Eastern Trade Winds',step:.19,volume:.28,voice:'triangle',
+      tune:['F-A-c-A-','d-cAG-E-','F-ACF-A-','G--EC---','A-c-d-f-','e-dcA-G-','F-GAF-E-','F---C---'],
+      bass:[41,36,38,36,41,33,34,41]},
     falls:canopy,snow:snowfall,wrecks:dirge};
   function islandBeat(theme,key,root,t,i){
     if(theme===dirge){
@@ -165,6 +168,20 @@ if (AudioEngine) {
     osc.start(time);
     osc.stop(time + length);
   }
+  window.whaleSong=()=>{
+    if(ctx.state!=='running')return;
+    for(let n=0;n<3;n++){
+      const at=ctx.currentTime+n*1.35,osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.frequency.setValueAtTime(190+n*30,at);
+      osc.frequency.exponentialRampToValueAtTime(410-n*45,at+.65);
+      osc.frequency.exponentialRampToValueAtTime(160,at+1.7);
+      gain.gain.setValueAtTime(0,at);
+      gain.gain.linearRampToValueAtTime(.26,at+.55);
+      gain.gain.linearRampToValueAtTime(0,at+1.7);
+      osc.connect(gain).connect(master);
+      osc.start(at);osc.stop(at+1.7);
+    }
+  };
   let next = 0, bar = 0;
   function schedule() {
     if (ctx.state !== 'running') return;

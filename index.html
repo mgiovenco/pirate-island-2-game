@@ -71,6 +71,13 @@ header{gap:8px;flex-wrap:wrap;font-size:clamp(14px,1.5vw,18px)}
  #voyage{width:min(69vw,calc((100dvh - 130px)*1.5))}
  header{font-size:11px}
 }
+#oceanChart{width:100%;height:auto;cursor:default;touch-action:pan-y}#atlas{width:min(92vw,740px);max-height:90dvh;border:4px double #ffc761;border-radius:18px;color:#ffe7aa;background:#053950;padding:20px;text-align:center;overflow:auto}
+#atlas::backdrop{background:#012134b0}
+#atlasClose{float:right}
+#routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+#routes button,#atlasClose{min-width:0;font:bold 16px Georgia;padding:10px}
+#routes button:disabled{opacity:.7}
+header .group{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -87,7 +94,7 @@ header{gap:8px;flex-wrap:wrap;font-size:clamp(14px,1.5vw,18px)}
 <section id="voyage" hidden>
 <header>
 <span id="hearts"></span><span id="points"></span><span id="gems"></span><span id="loot"></span>
-<div class="group"><select id="track" aria-label="Music track"><option>Original jig</option><option>Coral waltz</option><option>Storm chase</option><option>Moonlit tide</option></select><button class="blue" id="music">♫ Music</button><button class="blue" id="pause">Pause</button></div>
+<div class="group"><select id="track" aria-label="Music track"><option>Original jig</option><option>Coral waltz</option><option>Storm chase</option><option>Moonlit tide</option></select><button class="blue" id="music">♫ Music</button><button class="blue" id="routesBtn">Map</button><button class="blue" id="pause">Pause</button></div>
 </header>
 <canvas width="1536" height="1024" aria-label="Treasure island. Move with arrows or WASD, Space attacks, X digs and opens chests, E interacts."></canvas>
 <footer>
@@ -97,6 +104,14 @@ header{gap:8px;flex-wrap:wrap;font-size:clamp(14px,1.5vw,18px)}
 <div class="group"><button class="blue" id="action"></button><button id="attack"></button></div>
 </footer>
 </section>
+<dialog id="atlas">
+<button id="atlasClose" class="blue">Close</button>
+<h2>The Uncharted East</h2>
+<canvas id="oceanChart" width="900" height="432" aria-label="World map. Red dot marks your ship."></canvas>
+<p id="routeHint"></p>
+<div id="routes"></div>
+<p>F to fish in open water · E to land or use island markers · X to dig and open chests</p>
+</dialog>
 <script src="jig.js"></script>
 <script src="game.js"></script>
 </body>
