@@ -28,7 +28,7 @@ const keys = new Set(), stick = $('stick');
 const random = n => Math.random()*n;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const limit = (x,a,b) => Math.max(a,Math.min(b,x));
-const shipScale=2.15, shipMargin=142*shipScale;
+const shipScale=2.15, hullWidth=1.1, hullLength=1.17, shipMargin=142*shipScale*hullLength;
 const tiny={x:960,y:615,size:1,name:'Palm Key',scenery:true};
 const homeBerth={...local(tiny,378,402),angle:Math.PI/2};
 const ship = {...homeBerth}, hero = {x:0,y:0,face:1};
@@ -1394,10 +1394,10 @@ function drawPassenger(id,side,polar){
 function vessel(){
   const angle=ship.angle+Math.PI/2,bob=4*Math.sin(time*2);
   c.save();c.translate(ship.x,ship.y+bob);c.rotate(angle);c.scale(shipScale,shipScale);
-  c.save();c.scale(1.2,1);
+  c.save();c.scale(hullWidth,hullLength);
   c.drawImage(galleon,-112,-137,224,274);
   // Enlarge just the square sail around its yard without changing the hull.
-  c.save();c.translate(0,-82);c.scale(1.17,1.24);c.translate(0,82);
+  c.save();c.translate(0,-82);c.scale(1.46,1.24);c.translate(0,82);
   c.beginPath();c.moveTo(-43,-81);c.quadraticCurveTo(0,-94,43,-81);
   c.arc(43,-81,5,-Math.PI/2,Math.PI/2);
   c.lineTo(46,-54);c.quadraticCurveTo(0,-68,-46,-54);
@@ -1407,7 +1407,7 @@ function vessel(){
   c.restore();
   // Keep the crew upright as the ship turns under them.
   function station(x,y,paint){
-    c.save();c.translate(x,y);c.rotate(-angle);paint();c.restore();
+    c.save();c.translate(x*hullWidth/1.2,y*hullLength);c.rotate(-angle);paint();c.restore();
   }
   const stride=Math.sin(time*1.15);
   const fullDeck=passengers.has(forestGuests);
@@ -1425,7 +1425,7 @@ function vessel(){
     deckSprite(2,0,0,passengers.size?49:57);
   });
   c.restore();
-  if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale),220,hull/10);
+  if(aboard)meter(ship.x,ship.y+((ship.y-cy<shipMargin+30?151:-157)*shipScale*hullLength),220,hull/10);
 }
 function drawThreats(){
   for(const m of predators){
@@ -1478,7 +1478,7 @@ function update(dt){
       keepAtSea(ship,150); // Keep narrow channels and landing sites accessible.
       avoidRocks();
       ship.x=limit(ship.x,100,worldW-shipMargin);ship.y=limit(ship.y,shipMargin,worldH-shipMargin);
-      if(Math.random()<.5) sparks.push({x:p.x-125*shipScale*Math.cos(p.angle),y:p.y-125*shipScale*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
+      if(Math.random()<.5) sparks.push({x:p.x-125*shipScale*hullLength*Math.cos(p.angle),y:p.y-125*shipScale*hullLength*Math.sin(p.angle),vx:random(70)-35,vy:random(70)-35,life:.45,color:'#e0ffff'});
     }else{
       inland(hero);if(x)hero.face=Math.sign(x);walk+=dt*15;
     }
