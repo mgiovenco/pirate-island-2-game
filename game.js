@@ -10,7 +10,7 @@ const beasts=new Image(),galleon=new Image();
 beasts.src='beasts.png';galleon.src='galleon.png';
 const reefs=new Image(),barArt=new Image();
 reefs.src='reefs.png';barArt.src='inn.png';
-const worldW=28950,worldH=13900;
+const worldW=19300,worldH=13900;
 const islands=[
   [3200,1900,'Skull Cove',1.283],
   [9320,6650,'Fang Isle',2.4],[1060,5330,'Port Ruby'],[1950,12000,'Crystal Rift',2.038]
@@ -217,8 +217,6 @@ function drawQuay(){
     c.strokeStyle='#4c2716';c.fillStyle='#fff6ba';
     c.strokeText(label,x,y-132);c.fillText(label,x,y-132);
   });
-  eastSprite(15,quay.x,quay.y-42,132);
-  c.strokeText('Shipwright',quay.x,quay.y-132);c.fillText('Shipwright',quay.x,quay.y-132);
   const phase=time*.7;
   token(1,quay.x+266*Math.sin(phase),quay.y+112-6*Math.abs(Math.sin(time*7)),102,Math.cos(phase)>0?1:-1);
   c.restore();
@@ -405,399 +403,6 @@ contours.push([[16,90],[62,38],[375,10],[716,23],[754,130],[752,355],[729,418],[
 contours.push([[7,175],[52,60],[80,10],[193,46],[623,41],[657,132],[721,155],[762,238],[752,391],[653,412],[410,415],[406,488],[341,488],[345,414],[78,426],[8,357]]);
 contours.push([[5,209],[40,75],[112,31],[319,11],[464,10],[662,34],[711,76],[760,148],[763,340],[720,415],[644,449],[496,490],[307,501],[201,488],[86,443],[31,388],[7,312]]);
 contours.push([[10,96],[100,123],[210,46],[369,27],[474,7],[675,57],[739,123],[731,172],[759,221],[735,323],[685,369],[683,412],[553,477],[399,473],[310,501],[173,465],[84,407],[20,321],[56,257],[12,211],[80,178]]);
-// The Uncharted East. Widths and heights below are in world units.
-const wonderArt=new Image();
-wonderArt.src='wonders.png';
-const wonders=[[0,0,430,414],[432,12,374,394],[812,15,441,385],[0,428,462,366],[465,421,340,377],[815,420,439,379],[0,805,414,445],[420,812,410,431],[843,818,407,425]];
-function wonder(id,x,y,w){
-  if(x<cx-w||x>cx+W+w||y<cy-w||y>cy+H+w)return;
-  const crop=wonders[id],h=w*crop[3]/crop[2];
-  c.drawImage(wonderArt,...crop,x-w/2,y-h/2,w,h);
-}
-const eastArt=new Image(),atollArt=new Image(),eastCast=new Image();
-eastArt.src='east.png';atollArt.src='atoll.png';eastCast.src='easterners.png';
-const eastern=[
- ['Dinosaur Atoll',22600,2500,5050,3370,'Find the fossil beds and defeat King Rex'],
- ['Shipwreck City',26900,1260,1740,1500,'Visit the innkeeper to heal and repair'],
- ['Sunken Kingdom',26500,11900,2280,1990,'Dive at the temple for three pearls'],
- ['Thunderhead Isle',26950,4310,1900,1700,'Dodge lightning and fight the Stormkeeper'],
- ['Crab Claw Bay',20800,7350,1760,1510,'Defeat the hermit crab and dig for gold'],
- ['Lost Lagoon',21600,11800,1890,1700,'Find the hidden spring in the mist'],
- ['Blackbeard’s Fort',25200,8570,2230,1960,'Break both cannons and defeat the captain'],
- ['Whale Song Cove',23200,5770,1540,1360,'Call a pod of whales at the lighthouse'],
- ['Floating Market',27500,6930,1620,1400,'Visit the sailmaker for new colors']
-].map(([name,x,y,w,h,tip],id)=>({name,x,y,w,h,tip,id,size:Math.max(w/1500,h/980),east:true}));
-const [dino,city,ruins,stormIsle,crabBay,lagoon,fort,whales,market]=eastern;
-for(const i of eastern){
-  islands.push(i);
-  const shape=i===dino?[[2,32],[12,16],[30,8],[53,3],[77,8],[92,20],[98,37],[98,67],[88,81],[69,91],[45,98],[20,90],[6,77],[2,59]]:
-    [[4,40],[12,23],[31,10],[52,6],[76,12],[91,29],[96,49],[91,70],[78,87],[53,96],[30,91],[12,75],[5,60]];
-  contours.push(shape.map(([x,y])=>[384+(x-50)*i.w/(200*i.size),243.5+(y-50)*i.h/(200*i.size)]));
-}
-const fogSea=p=>p.x>19300&&p.x<24800&&p.y>9600;
-let templeOpen=false,crewCheer=0,foundLagoon=false,whaleCall=0,sailStyle=0,fish=null,diving=false,pearls=[],bolts=[],bottles=[];
-let tide=0,nextTide=0,tideEnd=0,stormBolt=null,eastSong=false;
-const sailColors=['Classic','Coral red','Lagoon blue','Orchid purple','Emerald green'];
-const seaEvents=['Whale migration','Meteor shower','Ruby fireworks','Trade convoy','Waterspout','Cinder eruption','Double rainbow','Skeleton fleet','Tidal wave','Kraken awakening'];
-const shipwright=()=>atQuay()&&dist(hero,quay)<130;
-const eastService=()=>shipwright()?'Sails':!aboard&&!inBar&&hero.island?.east&&dist(hero,hero.island)<190&&
-  ({1:'Rest',2:diving?'Surface':'Dive',5:'Spring',7:'Sing',8:'Sails'})[hero.island.id];
-function service(){
-  const i=hero.island;
-  if(i===ruins){
-    if(diving&&!pearls.length&&!templeOpen){
-      templeOpen=true;score+=500;burst(hero,'#fff664',60);
-      tell('The mermaid opened the temple vault! +500');diving=false;return;
-    }
-    diving=!diving;
-    tell(diving?'Swim to the pearls · E at the temple to surface':'Back on shore!');
-  }else if(i===market||i===quay){
-    sailStyle=(sailStyle+1)%sailColors.length;
-    tell('Sails: '+sailColors[sailStyle]+' · E to change');
-  }else if(i===whales){
-    whaleCall=time+22;window.whaleSong?.();tell('Listen! The whales are coming!');
-  }else{
-    hp=5;hull=10;venom=0;burst(hero,'#50ffad');tell('Full hearts and hull!');
-  }
-}
-function eastHunt(){
-  templeOpen=false;fish=stormBolt=null;diving=false;bolts=[];nextTide=time+35;tideEnd=0;
-  pearls=[[-510,120],[100,-440],[490,290]].map(([x,y])=>({x:ruins.x+x,y:ruins.y+y}));
-  function spawn(island,id,name,life,x=0,y=0){
-    const e={island,id,name,life,max:life,x:island.x+x,y:island.y+y,ready:time,angle:0,turn:0,east:true,boss:id!==4&&id!==13};
-    inland(e);enemies.push(e);return e;
-  }
-  const rex=spawn(dino,0,'King Rex',18),cloud=spawn(stormIsle,6,'Stormkeeper',14),claw=spawn(crabBay,5,'Clawdia',12);
-  const captain=spawn(fort,7,'Captain Blackbeard',17);
-  captain.guns=[-1,1].map(sign=>spawn(fort,13,'Cannon',4,sign*670,380));
-  for(const side of [-1,1]){
-    spawn(dino,4,'Raptor',3,side*1320,440);
-    spawn(dino,4,'Raptor',3,side*850,-640);
-    enemies.push({island:fort,x:fort.x+side*370,y:fort.y+240,life:3,angle:0,turn:0});
-  }
-  for(const i of eastern){
-    const guard=[rex,null,null,cloud,claw,null,captain][i.id];
-    const spots=i===dino?[[0,0],[-1550,-210],[-880,850],[1200,820],[1640,-330],[480,-840]]:
-      guard?[[0,0],[-320,235],[320,225]]:[[i.w*.21,i.h*.17]];
-    for(const [x,y] of spots)marks.push({island:i,x:i.x+x,y:i.y+y,lock:x===0?guard:null,found:false});
-  }
-  // Just one of the rare deep-water monsters per hunt.
-  const rare=Math.floor(random(4));
-  predators.push({rare:rare+3,title:['Bone whale','Electric eel','Lantern fish','Twin dragon'][rare],
-    x:25200,y:3740,home:{x:25200,y:3740},life:14,angle:0,turn:0});
-  predators.push({serpent:true,x:23200,y:9370,home:{x:23200,y:9370},life:18,angle:0,turn:0});
-  bottles=[{x:1610,y:1330},{x:19400,y:2340},{x:23800,y:7340}];
-}
-function castLine(){
-  if(!live||paused||!aboard||victory||fish)return;
-  fish={x:ship.x,y:ship.y,end:time+2+random(2)};
-  tell('Fishing… stay still!');
-}
-const eventsAt=[
-  [5340,4850,'West of Fang Isle'],[23800,7300,'Starfall Passage'],
-  [1080,6010,'Port Ruby'],[5340,4850,'West of Fang Isle'],
-  [20400,9200,'North of Lost Lagoon'],[16800,6600,'Mount Cinder'],
-  [21600,11800,'Lost Lagoon'],[22800,10330,'Forgotten Sea'],
-  [14700,6800,'West of Cinder'],[6460,1880,'Kraken waters']
-];
-let gifts=[],waveHit=false;
-function startTide(id){
-  tide=id;tideEnd=time+45;nextTide=time+95+random(35);waveHit=false;gifts=[];
-  const [x,y,where]=eventsAt[tide];
-  if(id===7)for(let j=-1;j<=1;j++){
-    predators.push({fleet:true,x:x+j*580,y,life:8,angle:0,reload:2+j*.55,turn:0,home:{x:x+j*580,y}});
-  }
-  if(id===9&&!predators.some(m=>m.kraken))predators.push({kraken:true,x,y,life:18,angle:0,turn:0,home:{x,y}});
-  if([1,3,6].includes(id))for(let j=-1;j<=1;j++){
-    const point={x:x+420*j,y:y+(id===6?1130:0)};
-    keepAtSea(point,210);gifts.push(point);
-  }
-  tell(seaEvents[tide]+' · '+where);until=time+5;
-}
-const waveX=()=>13600+(45-tideEnd+time)*65;
-function eastTick(dt){
-  const p=aboard?ship:hero;
-  if(dist(p,lagoon)<1660)foundLagoon=true;
-  const music=p.x>19300;
-  if(music!==eastSong){
-    eastSong=music;
-    if(aboard||hero.island?.east)window.locationMusic?.(music?'east':haunted?'wrecks':null);
-  }
-  if(fish){
-    if(!aboard||dist(ship,fish)>25){fish=null;tell('Line reeled in.')}
-    else if(time>fish.end){
-      const id=Math.floor(random(7)),worth=[25,50,35,80,160,5,250][id];
-      score+=worth;hull=Math.min(10,hull+1);fish=null;
-      burst(ship,'#ffda53');tell(['Tuna','Swordfish','Pufferfish','Rainbow fish','Golden fish','Old boot','Sunken chest'][id]+'! +'+worth+' · Hull +1');
-    }
-  }
-  bottles=bottles.filter(b=>{
-    if(!aboard||dist(b,ship)>230)return true;
-    const m=marks.find(m=>!m.found&&!m.gold&&!m.lock&&!m.guarded&&m.island===(b.x<19000?cove:dino));
-    if(m){m.gold=true;tell('Bottle clue! Golden X on '+m.island.name+' · +400 bonus');until=time+6}
-    else {score+=100;tell('Bottle of gold! +100')}
-    return false;
-  });
-  if(aboard)diving=false;
-  if(diving)pearls=pearls.filter(q=>{
-    if(dist(hero,q)>105)return true;
-    score+=200;burst(q,'#fff5ba');tell('Pearl! +200');return false;
-  });
-  if(time>=nextTide)startTide((tide+1+Math.floor(random(seaEvents.length-1)))%seaEvents.length);
-  if(time<tideEnd&&aboard){
-    gifts=gifts.filter(q=>{
-      if(dist(ship,q)>200)return true;
-      burst(q,'#ffd547',28);score+=125;hull=Math.min(10,hull+1);tell('Salvaged supplies! +125');return false;
-    });
-    if(tide===4){
-      const eye=spout(),d=dist(ship,eye);
-      if(d<590){
-        ship.x+=(eye.x-ship.x)*dt*.46;ship.y+=(eye.y-ship.y)*dt*.46;
-        if(d<170)hitHull(1,'Waterspout!');
-      }
-    }
-    if(tide===8&&!waveHit&&Math.abs(ship.x-waveX())<100&&Math.abs(ship.y-6800)<1150){
-      ship.x+=290;keepAtSea(ship,150);waveHit=true;burst(ship,'#dcffff',48);tell('Riding the wave!');
-    }
-  }
-  for(const b of bolts){
-    b.x+=dt*b.vx;b.y+=dt*b.vy;
-    if(aboard&&dist(ship,b)<124){hitHull(1,'Shore cannon!');b.end=0}
-  }
-  bolts=bolts.filter(b=>b.end>time);
-  if(stormBolt&&time>=stormBolt.end){
-    burst(stormBolt,'#ffed85',32);
-    if(dist(p,stormBolt)<123){if(aboard)hitHull(1,'Falling lava!');else if(time>safe)hurt(1,'Lightning!')}
-    stormBolt=null;
-  }
-  if(!stormBolt&&((!aboard&&hero.island===stormIsle)||(time<tideEnd&&tide===5&&dist(p,volcano)<2450))&&Math.random()<dt*.55)
-    stormBolt={x:p.x,y:p.y,end:time+1.65};
-}
-function eastFoe(e,dt){
-  if(e.id===13){
-    if(aboard&&dist(ship,e)<1450&&e.ready<time){
-      e.ready=time+3.6;
-      const a=Math.atan2(ship.y-e.y,ship.x-e.x);
-      bolts.push({x:e.x,y:e.y,vx:410*Math.cos(a),vy:410*Math.sin(a),end:time+4});
-    }
-    return;
-  }
-  if(e.guns?.some(g=>g.life>0)||aboard||hero.island!==e.island)return;
-  const d=dist(e,hero);
-  if(d>670)return;
-  e.angle=Math.atan2(hero.y-e.y,hero.x-e.x);
-  if(d>79){
-    const step=dt*(e.id===4?195:103);
-    e.x+=step*Math.cos(e.angle);e.y+=step*Math.sin(e.angle);inland(e);
-  }
-  if(d<115&&time>safe)hurt(1,e.name+'! Hold Sword!');
-}
-function eastSprite(id,x,y,w,flip=false){
-  if(x<cx-w||x>cx+W+w||y<cy-w||y>cy+H+w)return;
-  c.save();c.translate(x,y);if(flip)c.scale(-1,1);
-  c.drawImage(eastCast,id%4*313.5+3,Math.floor(id/4)*313.5+3,307,307,-w/2,-w/2,w,w);
-  c.restore();
-}
-function eastIsland(i){
-  if(Math.abs(i.x-cx-W/2)>W/2+i.w/2||Math.abs(i.y-cy-H/2)>H/2+i.h/2)return;
-  const x=i.x-i.w/2,y=i.y-i.h/2;
-  c.save();c.beginPath();for(const {a} of i.edges)c.lineTo(a.x,a.y);
-  c.closePath();c.lineJoin='round';c.lineWidth=108;c.strokeStyle='#52ede680';c.stroke();
-  c.lineWidth=54;c.strokeStyle='#fffae9';c.stroke();c.fillStyle='#ffd98b';c.fill();
-  if(i===dino)c.drawImage(atollArt,x,y,i.w,i.h);
-  else{
-    const row=Math.floor(i.id/3);
-    c.drawImage(eastArt,i.id%3*418+6,[2,396,793][row],406,[385,384,421][row],x,y,i.w,i.h);
-  }
-  c.restore();
-}
-function spout(){return {x:20400+350*Math.sin(time*.2),y:9200+470*Math.cos(time*.18)}}
-function eastLife(){
-  wonder(0,19900+170*Math.cos(time*.2),5150+80*Math.sin(time*.5),350);
-  wonder(1,26300+350*Math.cos(time*.4),2620+37*Math.sin(time*3),144);
-  wonder(2,24300+190*Math.sin(time*.3),6750+34*Math.cos(time),224);
-  wonder(8,dino.x+1700+100*Math.cos(time*.7),dino.y+630+8*Math.sin(time*5),160);
-  if(time<tideEnd&&tide===2)for(let n=0;n<6;n++){
-    const a=time*.65+n*tau/6;
-    token(1,town.x+160*Math.cos(a),town.y+125+90*Math.sin(a)-18*Math.abs(Math.sin(time*6)),86);
-  }
-  for(const i of [city,market,whales,lagoon,ruins]){
-    if(i===whales){
-      const a=time*1.15;
-      c.save();c.translate(i.x,i.y-270);c.rotate(a);
-      c.fillStyle='#fffac535';c.beginPath();c.moveTo(0,0);c.arc(0,0,1190,-.11,.11);c.fill();c.restore();
-    }
-    if(Math.abs(i.x-cx-W/2)>2100||Math.abs(i.y-cy-H/2)>1900)continue;
-    if(i===city||i===market)eastSprite(15,i.x,i.y,145);
-    if(i===market)for(let j=0;j<3;j++)token(1,i.x-270+j*270,i.y+174+12*Math.sin(time*5+j),95);
-    if(i===city)for(const sign of [-1,1])deckSprite(3,i.x+sign*(280+54*Math.sin(time)),i.y+83,118,-sign);
-    marker(i,i===city?'♥':i===market?'⚑':i===whales?'♫':i===lagoon?'+':'↓','#084b69');
-  }
-  for(let n=0;n<8;n++){
-    const a=n*tau/8+time*.064;
-    eastSprite(1+n%3,dino.x+1720*Math.cos(a),dino.y+990*Math.sin(a),n%3===1?268:176,Math.sin(a)<0);
-  }
-  for(let n=0;n<3;n++){
-    const a=time*.16+n*.43,r=time<whaleCall?865:1190;
-    const x=whales.x+Math.cos(a)*r,y=whales.y+Math.sin(a)*r;
-    eastSprite(n===1?9:8,x,y,340-n*45,Math.sin(a)<0);
-    if(Math.sin(time+n)>.65)for(let j=-3;j<=3;j++)circle(x+12*j,y-180+4*j*j,8,'#cbffff');
-  }
-  for(let n=0;n<6;n++)eastSprite(11,19900+n*675,10400+90*Math.sin(time+n),100);
-  for(const b of bottles)eastSprite(14,b.x,b.y+9*Math.sin(time*3),127);
-  for(const b of bolts)circle(b.x,b.y,25,'#ff6517');
-  if(stormBolt){
-    circle(stormBolt.x,stormBolt.y,123,'#ff341973');
-    marker(stormBolt,'⚡','#bf391b');
-  }
-  if(fish){
-    const x=ship.x+(ship.x>worldW-430?-360:360);
-    c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(ship.x,ship.y);c.lineTo(x,ship.y);c.stroke();circle(x,ship.y+6*Math.sin(time*9),17,'#ff5740');
-  }
-  if(time<tideEnd){
-    const phase=(45-tideEnd+time)/45;
-    for(const q of gifts){circle(q.x,q.y,76,'#ffed9988');sprite(3,q,112)}
-    if(tide===8)for(let j=-50;j<=50;j++){
-      const x=waveX()+27*Math.sin(time*3+j/6),y=6800+23*j;
-      circle(x-70,y,95,'#41c6df66');circle(x,y,46,'#daffff99');
-    }
-    if(tide===9)for(const m of predators)if(m.kraken)circle(m.x,m.y,620,'#0b104370');
-    if(tide===5)for(let j=0;j<15;j++){
-      const r=(time*.4+j/15)%1;
-      circle(volcano.x+1300*r*Math.cos(j*4),volcano.y-900*Math.sin(r*Math.PI)+700*r*Math.sin(j*4),28,'#ff7020');
-    }
-    if(tide===0||tide===3)for(let j=0;j<4;j++){
-      const x=3000+phase*4900-j*540,y=4700+j*205+65*Math.sin(time+j);
-      if(tide===0)eastSprite(8+j%2,x,y,360,true);
-      else c.drawImage(galleon,x-133,y-163,266,326);
-    }
-    if(tide===2&&Math.random()<.08)burst({x:town.x+random(1100)-550,y:town.y-300},['#ff8890','#ffdf31','#66ffff'][Math.floor(random(3))],45);
-    if(tide===4)for(let j=0;j<20;j++)circle(spout().x+Math.sin(j+time*7)*j*3,spout().y-j*15,16+j*5,'#c0ffff53');
-    if(tide===6)for(let i=0;i<6;i++){
-      c.beginPath();c.arc(lagoon.x,lagoon.y,570+i*17+Math.floor(i/3)*60,Math.PI,tau);
-      c.strokeStyle=['#ff7d81','#ffed83','#67ffde'][i%3];c.lineWidth=16;c.stroke();
-    }
-  }
-}
-function diveView(){
-  c.fillStyle='#033f69';c.fillRect(cx,cy,W,H);
-  for(let i=0;i<82;i++){
-    const x=ruins.x+1250*Math.cos(i*2.4),y=ruins.y+1030*Math.sin(i*2.4);
-    circle(x,y,108,i%2?'#168585':'#076579');
-    circle(x-16,y-18,65,i%3?'#ee7977':'#db98ff');
-    circle(x,y-70,30,'#ffcd71');
-  }
-  c.globalAlpha=.65;c.drawImage(eastArt,848,0,390,380,ruins.x-350,ruins.y-390,700,680);c.globalAlpha=1;
-  for(let n=0;n<12;n++)eastSprite(n%3===0?10:11,ruins.x+800*Math.sin(time*.23+n),ruins.y+600*Math.cos(time*.29+n*2),n%3===0?192:82);
-  for(const q of pearls){circle(q.x,q.y,57,'#fcffac77');circle(q.x,q.y,30,'#fff4cd');circle(q.x-8,q.y-7,11,'white')}
-  wonder(7,ruins.x-195,ruins.y-92+6*Math.cos(time*3),181);
-  for(let i=0;i<20;i++){
-    const x=ruins.x+630*Math.sin(i*2),y=ruins.y+600-((time*65+141*i)%1200);
-    circle(x,y,5+i%8,'#99eeff88');
-  }
-  if(!pearls.length)marker(ruins,'★','#eb7620');
-  else marker(ruins,'↑','#14537a');
-}
-function lightSea(){
-  const p=aboard?ship:hero,t=(time+60)%720;
-  const night=limit(Math.min((t-420)/60,(720-t)/60),0,1);
-  const sun=Math.max(0,1-Math.min(Math.abs(t-450),Math.abs(t-690))/30);
-  c.save();
-  if(sun){c.fillStyle='rgba(255,122,43,'+.25*sun+')';c.fillRect(0,0,W,H)}
-  if(night){
-    c.fillStyle='rgba(13,12,83,'+.46*night+')';c.fillRect(0,0,W,H);
-    c.globalAlpha=night;
-    for(const i of [town,quay,plunder,city,market,whales,ship]){
-      const x=i.x-cx,y=i.y-cy;
-      if(x<-500||x>W+500||y<-500||y>H+500)continue;
-      const glow=c.createRadialGradient(x,y,0,x,y,350);
-      glow.addColorStop(0,'#ffc85d66');glow.addColorStop(1,'#ffc85d00');circle(x,y,350,glow);
-      for(const sign of [-1,1])circle(x+sign*(i===ship?68:170),y,10,'#fff9a3');
-    }
-    for(let n=0;n<42;n++)circle((n*173+time*6)%W,(n*353+10*Math.sin(n+time))%H,2+Math.cos(time+n),'#8affef');
-  }
-  c.globalAlpha=1;
-  if(fogSea(p)||dist(p,stormIsle)<1450){
-    const mist=c.createRadialGradient(p.x-cx,p.y-cy,200,p.x-cx,p.y-cy,950);
-    mist.addColorStop(0,'#ffffff00');mist.addColorStop(1,fogSea(p)?'#e5effbc9':'#271249bf');
-    c.fillStyle=mist;c.fillRect(0,0,W,H);
-  }
-  if(night>.4&&[dino,jungle,refuge,lagoon].some(i=>dist(p,i)<i.size*710)){
-    for(let n=0;n<22;n++)circle((n*397+29*Math.sin(time+n)+50)%W,(n*119+36*Math.cos(time*.8+n)+40)%H,4+3*Math.sin(n+time*2),'#ffff8a');
-  }
-  if(time<tideEnd&&tide===1)for(let n=0;n<7;n++){
-    const x=(n*430+time*670)%W,y=(n*178+time*410)%H;
-    c.beginPath();c.moveTo(x,y);c.lineTo(x-100,y-61);c.strokeStyle='#ffea88';c.lineWidth=4;c.stroke();circle(x,y,9,'white');
-  }
-  c.restore();
-}
-function eastHint(){
-  if(diving)return pearls.length?pearls.length+' pearls left · E at ↑ to surface':'Return to the mermaid · E to surface';
-  if(eastService())return eastService()+' · E at the marker';
-  if(!aboard&&hero.island===fort&&!canBoard()&&enemies.some(e=>e.id===13))return 'Break the two cannons south of the captain!';
-  if(!aboard&&hero.island?.east&&!near())return canBoard()?'E to board · '+hero.island.tip:hero.island.tip;
-  if(aboard&&ship.x>19300){
-    const i=closest(ship);
-    if(radius(ship,i)<=1.28)return i.name+' · E to land';
-    if(time>=tideEnd)return fogSea(ship)?'The Forgotten Sea · Look for the stone arch':'F to fish · Map for eastern routes';
-  }
-  if(aboard&&time<tideEnd)return seaEvents[tide]+' · '+eventsAt[tide][2];
-}
-function openAtlas(){
-  if(!live||paused||victory)return;
-  pause();
-  const book=$('atlas'),routes=$('routes');
-  routes.replaceChildren();
-  const g=$('oceanChart').getContext('2d');
-  g.fillStyle='#07547b';g.fillRect(0,0,900,432);
-  g.fillStyle='#007a91';g.fillRect(600,0,300,432);
-  g.save();g.scale(900/worldW,432/worldH);
-  for(const i of islands){
-    if(i===lagoon&&!foundLagoon)continue;
-    g.fillStyle=i.east?'#ffda71':'#89e4c2';g.beginPath();
-    for(const {a} of i.edges)g.lineTo(a.x,a.y);
-    g.closePath();g.fill();
-  }
-  g.restore();
-  g.font='bold 18px Georgia';g.textAlign='center';g.lineWidth=4;
-  g.fillStyle='#fff4cb';g.strokeStyle='#053247';
-  for(const i of islands){
-    if(i===lagoon&&!foundLagoon)continue;
-    const u=limit(i.x*900/worldW,54,823),v=i.y*432/worldH+6;
-    g.strokeText(i.name,u,v);g.fillText(i.name,u,v);
-  }
-  g.beginPath();g.arc(ship.x*900/worldW,ship.y*432/worldH,8,0,tau);
-  g.fillStyle='#f34735';g.strokeStyle='white';g.stroke();g.fill();
-  if(time<tideEnd){
-    const btn=document.createElement('button');
-    btn.textContent='★ '+seaEvents[tide];btn.disabled=!aboard;
-    btn.onclick=()=>{
-      const [x,y]=eventsAt[tide];
-      Object.assign(ship,{x,y:y+(tide===6?1090:tide===8?0:500)});
-      keepAtSea(ship,180);avoidRocks();shield=time+5;shots=[];volley=[];fish=null;book.close();
-    };
-    routes.append(btn);
-  }
-  for(const i of [...eastern,tiny,town,quay]){
-    if(i===lagoon&&!foundLagoon)continue;
-    const btn=document.createElement('button');
-    btn.textContent=i.name;btn.disabled=!aboard;
-    if(i.tip)btn.title=i.tip;
-    btn.onclick=()=>{
-      const dest=offset({x:i.x,y:i.y+4000},i,163);
-      Object.assign(ship,dest,{angle:0});
-      fish=null;shield=time+5;shots=[];volley=[];book.close();
-      tell(i.name+' · E to land');
-    };
-    routes.append(btn);
-  }
-  $('routeHint').textContent=aboard?'Choose a coast to sail there. Look for a secret haven in the fog south of Crab Claw Bay.':'Board your ship to sail to another coast.';
-  book.showModal();
-}
-$('atlas').onclose=()=>{if(paused)pause()};
-$('routesBtn').onclick=openAtlas;
-$('atlasClose').onclick=()=>$('atlas').close();
-
 function local(i,x,y){return {x:i.x+(x-384)*2*i.size,y:i.y+(y-243.5)*2*i.size}}
 for(const [j,i] of islands.entries()){
   const points=contours[j].map(([x,y])=>local(i,x,y));
@@ -979,7 +584,7 @@ function updateSky(dt){
   }
 }
 function drawSky(){
-  const a=Math.max(sky.amount,dist(aboard?ship:hero,stormIsle)<1450?.93:0);
+  const a=sky.amount;
   c.save();c.setTransform(.8,0,0,.8,0,0);
   c.fillStyle='rgba(8,21,57,'+a*.54+')';c.fillRect(0,0,W,H);
   for(const cloud of clouds){
@@ -1365,7 +970,7 @@ function hunt(){
   for(const p of [...marks,...enemies])inland(p);
   predators=[[6460,1880],[5200,2350],[9340,3040],[deep.x,deep.y]]
     .map(([x,y],i)=>({x,y,home:{x,y},kraken:i===0,mega:i===3,life:[18,4,4,22][i],angle:i,turn:0}));
-  startQuest();eastHunt();
+  startQuest();
   for(const r of rocks)r.used=false;
   goldShots=0;hull=10;shield=time+4;venom=0;
   shots=[]; hp=5; safe=time+2;
@@ -1392,7 +997,7 @@ const graveyard=[
   [16030,1250,2,510],[17040,1350,0,610],[18090,1250,3,430],
   [15460,2070,1,480],[16530,2120,3,380],[17590,2110,2,540],[18610,2010,0,445]
 ].map(([x,y,frame,w])=>({x,y:soundNorth+y,frame,w,kind:3}));
-const inGraveyard=p=>p.x>14900&&p.x<19300&&p.y>soundNorth;
+const inGraveyard=p=>p.x>14900&&p.y>soundNorth;
 rocks.push(...graveyard);
 const shoals=rocks.flatMap(r=>r.kind===1?
   [-1,1].map(d=>({x:r.x+d*r.w*.31,y:r.y,r:158})):
@@ -1465,8 +1070,6 @@ function avoidRocks(){
 const salvage=()=>aboard&&rocks.find(r=>r.kind===3&&!r.used&&
   (r.frame===undefined||r.frame===3)&&dist(r,ship)<410);
 function regionName(p){
-  if(fogSea(p))return 'The Forgotten Sea';
-  if(p.x>19300)return 'Uncharted East';
   if(inGraveyard(p))return 'Shipwreck Sound';
   if(dist(p,vortex)<1150)return 'The Maelstrom';
   if(dist(p,deep)<1450)return 'Shark Deep';
@@ -1513,13 +1116,11 @@ function drawReefs(){
 }
 function canBoard(){if(inTown())return dist(hero,atQuay()?gangway:visiting()?pier:dock)<133;return dist(hero,ship)<410 || (landing && dist(hero,landing)<185)}
 function dig(){
-  if(diving)return;
   if(!live||paused||victory||aboard||inBar||inTown()||exploring())return;
   const m=near();
   if(m)hero.face=Math.sign(m.x-hero.x)||hero.face||1;
   if(!m?.dug){digStart=time;swing=0;}
   if(!m){tell('Stand on a red X to dig.');return}
-  if(m.lock?.life>0){tell('Defeat '+m.lock.name+' first!');return}
   if(m.guarded&&boss.life>0){tell('Defeat the Jungle King first!');return}
   if(!m.dug){
     m.dug=true;
@@ -1529,10 +1130,9 @@ function dig(){
     return;
   }
   digStart=-Infinity;
-  m.found=true;crewCheer=time+2;
+  m.found=true;
   burst(m,'#ffce21',30);
   score+=100;
-  if(m.gold){score+=400;tell('Bottle treasure! +500');return}
   if(remaining()&&Math.random()<.05){
     heldGems++;
     score+=250;
@@ -1548,8 +1148,6 @@ function interact(){
   if(inBar){
     hero.y=town.y-50;inBar=false;window.locationMusic?.(null);resetInput();tell('Back to the docks!');return;
   }
-  if(eastService()){service();return}
-  if(diving){tell("Swim to the center to surface!");return}
   if(atBar()){
     tavernCrowd();inBar=true;window.locationMusic?.('ruby');healClock=0;guest.x=960;guest.y=1010;venom=0;resetInput();return;
   }
@@ -1608,7 +1206,7 @@ function interact(){
       welcomeAnimals(island);
       window.locationMusic?.(island===refuge?'falls':'snow');
     }
-    tell(island.east?island.tip:island===tiny?'Welcome to Palm Key! Press E to board.':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
+    tell(island===tiny?'Welcome to Palm Key! Press E to board.':exploring()?island.name+' · Walk close to spot '+wildlifeGroup().species.length+' species!':island===volcano?'Dig at red Xs. Run from flashing barrels!':island===jungle?'Follow the paths to the Jungle King!':'Hold Space or Sword to fight!');
   } else if(atStone()&&!celebrating()){
     danceStart=time;
     tell('The animals are coming! Stay for the fireworks!');
@@ -1663,16 +1261,6 @@ function drawBarrels(){
   }
 }
 function damage(e,amount) {
-  if(e.guns?.some(g=>g.life>0)){tell('Break both cannons first!');return}
-  if(e.east){
-    e.life-=amount;burst(e,'#ffbe44');
-    if(e.life<=0){
-      score+=e.boss?500:75;
-      tell(e.boss?'Victory! Dig at the center · +500':e.name+' defeated! +75');
-      burst(e,'#fff4aa',42);
-    }
-    return;
-  }
   e.life-=amount;
   if(e.barrel)lightBarrel(e);
   if(e.life<=0)score+=e.boss?500:e.snake?40:25;
@@ -1686,7 +1274,6 @@ function damage(e,amount) {
   }
 }
 function attack(target){
-  if(diving)return;
   if(inTown()||exploring()||!live||paused||cooldown>time)return;
   cooldown=time+(aboard?.46:.34);
   if(aboard){
@@ -1740,14 +1327,6 @@ function seaBattle(dt){
   predators=predators.filter(m=>m.life>0);
   cannonFire(dt);
   for(const m of predators){
-    if(m.fleet){
-      if(time>=tideEnd||tide!==7){m.life=0;continue}
-      m.x=m.home.x+140*Math.sin(time*.42);m.y=m.home.y+230*Math.cos(time*.21);
-      if(aboard&&dist(ship,m)<1150&&(m.reload-=dt)<=0){
-        volley.push({x:m.x,y:m.y,a:Math.atan2(ship.y-m.y,ship.x-m.x),life:3});m.reload=4;
-      }
-      continue;
-    }
     if(m.ghost){updateMariner(m,dt);continue}
     if(m.flagship){updateFlagship(m,dt);continue}
     const d=dist(ship,m);
@@ -1756,9 +1335,9 @@ function seaBattle(dt){
       const goal=hunting?ship:m.home;
       m.angle=Math.atan2(goal.y-m.y,goal.x-m.x);
     }else if(time>=m.turn){m.turn=time+2;m.angle=random(tau)}
-    const reach=m.rare?184:m.serpent?198:m.mega?233:m.kraken?202:130;
+    const reach=m.mega?233:m.kraken?202:130;
     if(hunting&&d<reach){
-      hitHull(m.kraken||m.mega?2:1,m.rare?m.title+'! Hold Fire!':m.serpent?'Sea serpent! Hold Fire!':m.mega?'Megalodon! Hold Fire!':m.kraken?'Kraken! Hold Fire!':'Shark attack! Hold Fire!');
+      hitHull(m.kraken||m.mega?2:1,m.mega?'Megalodon! Hold Fire!':m.kraken?'Kraken! Hold Fire!':'Shark attack! Hold Fire!');
     }else{
       const step=dt*(hunting?(m.mega?370:m.kraken?228:264):56);
       m.x+=step*Math.cos(m.angle);m.y+=step*Math.sin(m.angle);
@@ -1822,15 +1401,10 @@ function vessel(){
   c.lineTo(46,-54);c.quadraticCurveTo(0,-68,-46,-54);
   c.lineTo(-43,-76);c.arc(-43,-81,5,Math.PI/2,Math.PI*1.5);
   c.closePath();c.clip();
-  c.drawImage(galleon,-112,-137,224,274);
-  if(sailStyle){
-    c.fillStyle=['','#fa343676','#17baff80','#bc58ff85','#29ed9385'][sailStyle];
-    c.fillRect(-50,-98,100,48);
-  }
-  c.restore();
+  c.drawImage(galleon,-112,-137,224,274);c.restore();
   // Keep the crew upright as the ship turns under them.
   function station(x,y,paint){
-    c.save();c.translate(x,y);c.rotate(-angle);if(time<crewCheer||time%26>23)c.translate(0,-8*Math.abs(Math.sin(time*10+x)));paint();c.restore();
+    c.save();c.translate(x,y);c.rotate(-angle);paint();c.restore();
   }
   const stride=Math.sin(time*1.15);
   const hasGuests=passengers.size>0;
@@ -1852,18 +1426,6 @@ function vessel(){
 }
 function drawThreats(){
   for(const m of predators){
-    if(m.fleet){
-      c.drawImage(ghostArt,m.x-154,m.y-190,308,308);
-      eastSprite(7,m.x,m.y,85);meter(m.x,m.y-184,180,m.life/8,'Bone Fleet');continue;
-    }
-    if(m.rare){
-      wonder(m.rare,m.x,m.y+9*Math.sin(time*2),275);
-      meter(m.x,m.y-166,250,m.life/14,m.title);continue;
-    }
-    if(m.serpent){
-      eastSprite(12,m.x,m.y+7*Math.sin(time*4),275,Math.cos(m.angle)>0);
-      meter(m.x,m.y-165,244,m.life/18,'Sea serpent');continue;
-    }
     if(m.ghost){drawMariner(m);continue}
     if(m.flagship){drawFlagship(m);continue}
     if(m.mega){
@@ -1920,13 +1482,13 @@ function update(dt){
   }
   for(const b of shots){
     b.x+=dt*930*Math.cos(b.a);b.y+=dt*930*Math.sin(b.a);b.life-=dt;
-    const monster=predators.find(e=>e.life>0&&(!e.ghost||haunted)&&(e.flagship?Math.abs(e.x-b.x)<166&&Math.abs(e.y-b.y)<305:dist(e,b)<(e.ghost?160:e.rare?115:e.fleet?123:e.serpent?115:e.mega?161:e.kraken?116:57)));
+    const monster=predators.find(e=>e.life>0&&(!e.ghost||haunted)&&(e.flagship?Math.abs(e.x-b.x)<166&&Math.abs(e.y-b.y)<305:dist(e,b)<(e.ghost?160:e.mega?161:e.kraken?116:57)));
     if(monster){
       monster.life-=b.gold?4:2;b.life=0;burst(monster,'#9fefff');
       if(monster.ghost&&monster.life<=0){
         score+=750;burst(monster,'#76ffcb',65);volley=volley.filter(b=>!b.ghost);
         tell('Midnight Mariner banished! +750');
-      }else if(monster.life<=0){score+=monster.flagship?1000:monster.serpent||monster.mega||monster.kraken?500:100;burst(monster,'#ffe66c',32);tell(monster.flagship?'Captain Lenny defeated! +1000':monster.rare?monster.title+' defeated!':monster.fleet?'Bone Fleet ship sunk!':monster.serpent?'Sea serpent defeated!':monster.mega?'Megalodon defeated!':monster.kraken?'Kraken defeated!':'Shark chased away!')}
+      }else if(monster.life<=0){score+=monster.flagship?1000:monster.mega||monster.kraken?500:100;burst(monster,'#ffe66c',32);tell(monster.flagship?'Captain Lenny defeated! +1000':monster.mega?'Megalodon defeated!':monster.kraken?'Kraken defeated!':'Shark chased away!')}
       continue;
     }
     const e=enemies.find(e=>!e.boss&&e.life>0&&dist(e,b)<57);
@@ -1940,10 +1502,9 @@ function update(dt){
     haunted=entered;
     window.locationMusic?.(haunted?'wrecks':null);
   }
-  eastTick(dt);current(dt);seaBattle(dt);updateJewels();discover();
+  current(dt);seaBattle(dt);updateJewels();discover();
   if(venom&&time>=venom){venom=0;if(!aboard)hurt(1,'Venom!');}
   for(const e of enemies){
-    if(e.east){eastFoe(e,dt);continue}
     if(e.admiral){summit(dt);continue}
     if(e.boss){guardTemple(dt);continue}
     if(e.lit)continue;
@@ -2017,7 +1578,6 @@ function blendWater(island,g,x,y,w,h){
   g.restore();
 }
 function paintMap(island){
-  if(island.east)return;
   const map=document.createElement('canvas');map.width=W;map.height=H;
   island.map=map;
   const g=map.getContext('2d');
@@ -2102,13 +1662,7 @@ function ocean(){
   cx=limit(p.x-W/2,100-shipMargin,worldW-W);cy=limit(p.y-H/2,0,worldH-H);
   c.setTransform(.8,0,0,.8,-cx*.8,-cy*.8);
   c.fillStyle=seaColor;c.fillRect(cx,cy,W,H);
-  if(cx+W>19300){
-    const shade=c.createLinearGradient(19300,0,21500,0);
-    shade.addColorStop(0,'#047dd700');shade.addColorStop(1,'#008fba');
-    c.fillStyle=shade;c.fillRect(cx,cy,W,H);
-  }
   for(const i of islands){
-    if(i.east){eastIsland(i);continue}
     const x=i.x-960*i.size,y=i.y-615*i.size;
     if(x+W*i.size>=cx&&x<=cx+W&&y+H*i.size>=cy&&y<=cy+H)
       c.drawImage(i.map,x,y,W*i.size,H*i.size);
@@ -2121,11 +1675,6 @@ function ocean(){
   drawVortex();swim();
   drawReefs();
 }
-function markerOnMap(x,y,glyph){
-  c.save();c.font='bold 30px Georgia';c.textAlign='center';c.fillStyle='#ffde46';c.strokeStyle='#332119';c.lineWidth=5;
-  const u=1599+x*282/worldW,v=42+y*164/worldH;
-  c.strokeText(glyph,u,v);c.fillText(glyph,u,v);c.restore();
-}
 function chart(){
   c.setTransform(.8,0,0,.8,0,0);
   const p=aboard?ship:hero, i=closest(p);
@@ -2133,7 +1682,6 @@ function chart(){
   c.fillStyle='#03243cdd';c.strokeStyle='#ffda83';c.lineWidth=4;
   c.beginPath();c.roundRect(1582,22,314,222,22);c.fill();c.stroke();
   for(const island of islands){
-    if(island===lagoon&&!foundLagoon)continue;
     const x=1599+island.x*282/worldW,y=32+island.y*164/worldH;
     if(island===glacier){
       circle(x,y,16,'#3976cc');c.font='bold 28px Georgia';c.fillStyle='#fff';c.fillText('❄',x-12,y+10);continue;
@@ -2151,19 +1699,14 @@ function chart(){
     c.beginPath();
     for(const {a} of island.edges)c.lineTo(1599+a.x*282/worldW,32+a.y*164/worldH);
     c.closePath();c.fill();
-    if(island.scenery||island.east)continue;
+    if(island.scenery)continue;
     if(cleared(island)){c.fillStyle='#143742';c.font='bold 28px Arial';c.fillText('✓',x-11,y+10)}
   }
   for(const r of rocks){
     const color=r.frame!==undefined?(r.frame===3&&!r.used?'#61ff99':'#ffa66f'):r.kind===2?'#fffd99':'#aacbd3';
     circle(1599+r.x*282/worldW,32+r.y*164/worldH,r.kind===2?6:r.frame!==undefined?4:3,color);
   }
-  if(time<tideEnd){
-    const [x,y]=eventsAt[tide];
-    markerOnMap(x,y,'★');
-  }
-  for(const m of marks)if(m.gold&&!m.found)markerOnMap(m.x,m.y,'X');
-  for(const p of [vortex,...predators.filter(m=>m.serpent||m.fleet||m.mega||m.kraken||m.flagship||m.ghost)]){
+  for(const p of [vortex,...predators.filter(m=>m.mega||m.kraken||m.flagship||m.ghost)]){
     for(const gem of jewels){
     const gx=1599+gem.x*282/worldW,gy=32+gem.y*164/worldH;
     circle(gx,gy,13,'#013830');stamp(3,gx,gy,23);
@@ -2188,14 +1731,14 @@ function chart(){
   c.textAlign='left';
 }
 function draw(){
-  ocean();eastLife();
+  ocean();
   for(const m of marks){
-    if(m.lock?.life>0||m.guarded&&boss.life>0)continue;
+    if(m.guarded&&boss.life>0)continue;
     if(m.found){emptyChest(m);continue}
     if(m.dug){sprite(3,m,84);continue}
     c.save();c.translate(m.x,m.y);c.rotate(-.18);c.lineCap='round';
     c.beginPath();c.moveTo(-26,-20);c.lineTo(26,20);c.moveTo(26,-20);c.lineTo(-26,20);
-    c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle=m.gold?'#ffb000':'#d92c1a';c.stroke();
+    c.lineWidth=20;c.strokeStyle='#fff3ba';c.stroke();c.lineWidth=12;c.strokeStyle='#d92c1a';c.stroke();
     c.fillStyle='#fff';c.font='bold 40px Georgia';c.fillText('✦',23,-25+6*Math.sin(time*4));c.restore();
   }
   drawGlacier();drawLandmarks();drawQuay();drawPlunder();drawSummit();drawBarrels();drawThreats();vessel();
@@ -2205,11 +1748,6 @@ function draw(){
     marker(doorway,'♥','#c52145');marker(dock,'⚓','#075682');
   }
   for(const e of enemies){
-    if(e.east){
-      const w=e.boss?290:e.id===13?140:116;
-      eastSprite(e.id,e.x,e.y+(e.id===13?0:6*Math.sin(time*5)),w,Math.cos(e.angle)>0);
-      meter(e.x,e.y-w*.55,w,e.life/e.max,e.name);continue;
-    }
     if(e.admiral){
       c.drawImage(castArt,32,0,592,643,e.x-182,e.y-235+6*Math.sin(time*4),364,395);
       meter(e.x,e.y-264,360,e.life/32,'Admiral Ash');continue;
@@ -2231,7 +1769,6 @@ function draw(){
     else sprite(1,e,94,Math.cos(e.angle)>0?-1:1,Math.sin(time*9+e.turn)*.06,-5*Math.abs(Math.sin(time*7)));
     if(e.life===1)circle(e.x,e.y-58,7,'#da3827');
   }
-  if(diving)diveView();
   if(!aboard){
     c.strokeStyle=venom?'#90ff16':'#fff8af';c.lineWidth=5;c.beginPath();c.ellipse(hero.x,hero.y+40,53,16,0,0,tau);c.stroke();
     if(time<safe)c.globalAlpha=.78+.2*Math.cos(time*17);
@@ -2251,7 +1788,7 @@ function draw(){
     circle(b.x,b.y,19,'#ffce58');circle(b.x,b.y,15,b.gold?'#ffa600':'#1d2130');circle(b.x-5,b.y-5,5,'#a5b4be');
   }
   for(const s of sparks)circle(s.x,s.y,s.life*15,s.color);
-  if(!aboard&&!diving&&(exploring()||hero.island.east||hero.island===jungle||hero.island===volcano)&&dist(hero,ship)>720){
+  if(!aboard&&(exploring()||hero.island===jungle||hero.island===volcano)&&dist(hero,ship)>720){
     const a=Math.atan2(landing.y-hero.y,landing.x-hero.x);
     c.save();c.translate(hero.x+158*Math.cos(a),hero.y+158*Math.sin(a));c.rotate(a);
     c.beginPath();c.moveTo(23,0);c.lineTo(-13,-16);c.lineTo(-7,0);c.lineTo(-13,16);c.closePath();
@@ -2261,19 +1798,17 @@ function draw(){
   // Indoor backgrounds and overlays use screen coordinates, independent of the camera.
   c.setTransform(.8,0,0,.8,0,0);
   if(inBar)barScene();
-  else{if(!diving){drawSky();lightSea()}c.save();chart();c.restore()}
+  else{drawSky();c.save();chart();c.restore()}
   if(victory)victoryScene();
   if(paused){
     c.fillStyle='#03263dbb';c.fillRect(0,0,W,H);c.fillStyle='#ffe283';
     c.textAlign='center';c.font='bold 90px Georgia';c.fillText('Paused',960,660);c.textAlign='left';
   }
-  $('attack').hidden=diving||inTown()||exploring();
+  $('attack').hidden=inTown()||exploring();
   const event=portAction();
-  const openWater=aboard&&!salvage()&&!inGraveyard(ship)&&!nearPort()&&!nearQuay()&&!nearPlunder()&&radius(ship,closest(ship))>1.28&&!(count()===marks.length&&delivered===5);
-  const label=!victory&&eastService()?eastService():!victory&&openWater?'Fish':diving?'Swim':event?event.action:victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
-  const routeTip=eastHint();
+  const label=event?event.action:victory?'Continue':salvage()?'Salvage':inBar?'Leave':atBar()?'Enter':seller()===stalls[0]?'Heal':seller()?'Trade':atStone()&&!celebrating()?'Dance':inTown()||exploring()?(canBoard()?'Board':'Look'):nearPort()||nearPlunder()||nearQuay()?'Dock':aboard?(count()===marks.length&&delivered===5?'New hunt':inGraveyard(ship)?'Look':'Land'):near()?.dug?'Open':near()?'Dig':canBoard()?'Board':'Dig';
   const hint=paused?'Press Resume to continue':victory?'Press E to keep exploring.':inBar?(hp<5?'One heart every two seconds · E to leave':'Full health · E to leave'):salvage()?'Salvage planks to repair your hull!':atBar()?'Enter the tavern to heal!':label==='Open'?'Press X again or tap Open to collect!':
-    event?event.line+' · E':label==='Dance'?'Press E or tap Dance at the smiling stone!':time<until?flash:routeTip?routeTip:
+    event?event.line+' · E':label==='Dance'?'Press E or tap Dance at the smiling stone!':time<until?flash:
     !aboard&&hero.island===volcano&&near()?'Press X or tap Dig!':
     !aboard&&hero.island===volcano&&admiral.life>0?'Reach the summit · Dodge lava and flashing barrels!':
     exploring()?hero.island.name+' · '+wildlifeGroup().seen.size+'/'+wildlifeGroup().species.length+' species · '+(canBoard()?'E to board':'E for a clue'):
@@ -2298,7 +1833,7 @@ function draw(){
   show('hint',hint);show('hearts',aboard?'Hull '+Math.ceil(hull)+'/10'+(goldShots?' · 🟡 '+goldShots:''):(venom?'☠ ':'')+'♥'.repeat(hp)+'♡'.repeat(5-hp));show('loot','Loot '+count()+'/'+marks.length);
   show('points','Score '+score);
   show('gems',delivered===5?'◆ 5/5 delivered':'◆ '+heldGems+' held · '+delivered+' delivered · '+remaining()+' left to find');
-  show('action',label+(label==='Fish'?' · F':label==='Dig'||label==='Open'?' · X':' · E'));show('attack',(aboard?'Fire':'Sword')+' · Space');
+  show('action',label+(label==='Dig'||label==='Open'?' · X':' · E'));show('attack',(aboard?'Fire':'Sword')+' · Space');
 }
 function resetInput(){keys.clear();dx=dy=0;stick.firstElementChild.style.transform=''}
 function pause(){
@@ -2307,8 +1842,6 @@ function pause(){
 }
 $('pause').onclick=pause;
 $('action').onclick=()=>{
-  if(!victory&&(eastService()||diving)){interact();return}
-  if($('action').textContent.startsWith('Fish')){castLine();return}
   if(!victory&&!aboard&&!inBar&&!inTown()&&!exploring()&&(near()||!canBoard()))dig();
   else interact();
 };
@@ -2318,9 +1851,6 @@ $('attack').onpointerdown=e=>{
 $('attack').onlostpointercapture=()=>keys.delete('hold');
 $('attack').onclick=e=>{if(!e.detail)attack()};
 window.addEventListener('keydown',e=>{
-  if($('atlas').open)return;
-  if(e.code==='KeyF'&&!e.repeat)castLine();
-  if(e.code==='KeyM'&&!e.repeat)openAtlas();
   if(e.target===$('track')&&e.code.startsWith('Arrow'))return;
   if(!live||!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyX','Escape'].includes(e.code))return;
   e.preventDefault();
@@ -2354,11 +1884,11 @@ function frame(now){
   if(!paused){update(Math.min(.05,(now-last)/1000));draw()}
   last=now;requestAnimationFrame(frame);
 }
-Promise.all([wonderArt.decode(),eastArt.decode(),atollArt.decode(),eastCast.decode(),deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),shipmates.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
+Promise.all([deckArt.decode(),fangArt.decode(),ghostArt.decode(),wreckArt.decode(),iceArt.decode(),polarArt.decode(),rainforest.decode(),falls.decode(),fauna.decode(),quayArt.decode(),traders.decode(),snoozer.decode(),regulars.decode(),shipmates.decode(),portArt.decode(),localsArt.decode(),craterArt.decode(),castArt.decode(),lennyArt.decode(),coasts.decode(),crew.decode(),coveArt.decode(),riftArt.decode(),wildlife.decode(),beasts.decode(),depths.decode(),galleon.decode(),barArt.decode(),reefs.decode()]).then(()=>{
   islands.forEach(paintMap);$('play').disabled=false;$('play').textContent='Set Sail!';
 }).catch(()=>{$('intro').textContent='The artwork could not load. Refresh to try again.'});
 $('play').onclick=()=>{
   document.querySelector('main').hidden=true;$('voyage').hidden=false;
-  live=true;hunt();tell("Palm Key · M for eastern routes · F to fish!");window.startMusic?.();requestAnimationFrame(frame);
+  live=true;hunt();tell("Palm Key · Sail southeast to Skull Cove for treasure!");window.startMusic?.();requestAnimationFrame(frame);
 };
 })();
